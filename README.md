@@ -1,6 +1,22 @@
-# Detección de Simetría 3D con PCT
+# Detección de planos de simetría en nubes de puntos 3D
 
-Este proyecto propone PCT-MHA, una arquitectura basada en PCT, la cual usa el dataset Symmetria para la predicción de planos de simetría.
+¿Dónde pondrías un espejo para que una forma 3D coincida con su reflejo? En este trabajo de tesis busco responder esa pregunta cuando la forma se conoce a partir de una nube de puntos que puede estar rotada, tener ruido o estar incompleta.
+
+**[Probar la demo interactiva](https://users.dcc.uchile.cl/~vimunoz/portafolio/sala/index.html?cinta=simetria)** · [Leer la tesis (PDF)](https://users.dcc.uchile.cl/~vimunoz/portafolio/material/simetria/tesis.pdf) · [Ver el póster (PDF)](https://users.dcc.uchile.cl/~vimunoz/portafolio/material/simetria/poster.pdf)
+
+[![Nube de puntos 3D con dos planos superpuestos en el visor de simetrías](https://users.dcc.uchile.cl/~vimunoz/portafolio/portada/img/simetria.jpg)](https://users.dcc.uchile.cl/~vimunoz/portafolio/sala/index.html?cinta=simetria)
+
+En la demo puedes rotar la nube, mostrar los planos de referencia y compararlos con los del modelo.
+
+## Cómo funciona
+
+1. Muestreo y normalizo las nubes a un máximo de 1.024 puntos y guardo los datos en HDF5 para reutilizarlos en los experimentos.
+2. Entreno **PCT-MHA**, una arquitectura basada en Point Cloud Transformer, con Python y PyTorch Lightning. El modelo propone planos candidatos con orientación, punto de anclaje y confianza.
+3. Agrupo candidatos de orientación similar y comparo los planos finales con las anotaciones de [Symmetria](https://deeplearning.ge.imati.cnr.it/symmetria/).
+
+## Resultado
+
+En las **10.002 figuras de prueba de Hard-100k**, el plano de mayor confianza fue correcto en el **86,2 %** de los casos según el criterio del benchmark. En una ejecución comparable sin aumentación de datos por rotación, el resultado fue **70,8 %**.
 
 ## Despliegue en Servidores RELELA (Desde Cero)
 
