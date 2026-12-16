@@ -312,6 +312,42 @@ def test_cuda_amp_fp16_keeps_head_outputs_and_loss_fp32() -> None:
     loss.backward()
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for Lightning 16-mixed test")
+def test_lightning_16_mixed_with_grad_clip_disables_fused_adamw_safely() -> None:
+    import lightning
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        for split in ("train.h5", "valid.h5"):
+            _write_tiny_h5(tmp_path / split, n_shapes=4, n_points=32)
+
+        model = LightningSymmetryModel(
+            encoder_type="PCT_MHA",
+            hidden_dim=32,
+            num_oa_layers=1,
+            num_heads=4,
+            amount_of_plane_normals_predicted=8,
+            use_conf_logits=True,
+            fused_optimizer=True,
+        )
+        dm = SymDataModule(dataset_path=str(tmp_path), batch_size=2, n_workers=0, pin_memory=False)
+        trainer = lightning.Trainer(
+            accelerator="gpu",
+            devices=[0],
+            precision="16-mixed",
+            max_epochs=1,
+            limit_train_batches=1,
+            limit_val_batches=0,
+            gradient_clip_val=1.0,
+            logger=False,
+            enable_checkpointing=False,
+            enable_progress_bar=False,
+            enable_model_summary=False,
+        )
+        trainer.fit(model, datamodule=dm)
+        dm.teardown("fit")
+
+
 # ---------------------------------------------------------------------------
 # 5. Real E20 checkpoint compatibility + Global head evaluator integration
 # ---------------------------------------------------------------------------

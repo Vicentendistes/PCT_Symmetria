@@ -124,11 +124,17 @@ class LightningSymmetryModel(lightning.LightningModule):
             "lr": self.lr,
             "weight_decay": self.hparams.weight_decay,
         }
-        if (
+        use_fused = (
             self.hparams.fused_optimizer
             and self.device.type == "cuda"
             and "fused" in inspect.signature(torch.optim.AdamW).parameters
-        ):
+        )
+        # Lightning + GradScaler (16-mixed) + gradient_clip_val is incompatible with fused=True
+        if use_fused and getattr(self, "_trainer", None) is not None:
+            scaler = getattr(getattr(self.trainer, "precision_plugin", None), "scaler", None)
+            if scaler is not None and self.trainer.gradient_clip_val:
+                use_fused = False
+        if use_fused:
             opt_kwargs["fused"] = True
 
         optimizer = torch.optim.AdamW(self.parameters(), **opt_kwargs)
