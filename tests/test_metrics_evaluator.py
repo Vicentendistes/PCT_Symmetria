@@ -871,3 +871,68 @@ def test_double_check_input_validation_and_zero_normals(work_dir: Path) -> None:
     bad_csv.write_text("col_a,col_b\n1,2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="CSV schema mismatch"):
         append_evaluation_csv(bad_csv, {"col_a": 1})
+
+
+def test_auto_postprocess_selects_none_for_global_and_query_heads(work_dir: Path) -> None:
+    """--postprocess auto must pick 'none' for head_type='global'/'query_attn' and 'dbscan' for 'dense'."""
+    from src.metrics.adapters import inspect_checkpoint_metadata
+    from src.model.LightningSymmetryModel import LightningSymmetryModel
+
+    rng = np.random.default_rng(19)
+    h5_path = work_dir / "modular_heads.h5"
+    with h5py.File(h5_path, "w") as f:
+        for i in range(3):
+            g = f.create_group(f"{i:04d}-citrus-clean")
+            g.create_dataset(
+                "points", data=rng.uniform(-1.0, 1.0, size=(64, 3)).astype(np.float32)
+            )
+            g.create_dataset(
+                "planar_symmetries",
+                data=np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]], dtype=np.float32),
+            )
+
+    for head_type, expected_pp in (("dense", "dbscan"), ("global", "none"), ("query_attn", "none")):
+        model = LightningSymmetryModel(
+            encoder_type="PointNetDense",
+            head_type=head_type,
+            amount_of_plane_normals_predicted=4,
+            hidden_dim=32,
+            num_oa_layers=2,
+            query_head_dim=32,
+            query_head_heads=4,
+            query_head_layers=1,
+        )
+        ckpt_path = work_dir / f"model_{head_type}.ckpt"
+        torch.save(
+            {
+                "state_dict": model.state_dict(),
+                "hyper_parameters": dict(model.hparams),
+                "pytorch-lightning_version": "2.0.0",
+            },
+            ckpt_path,
+        )
+        assert inspect_checkpoint_metadata(ckpt_path) == ("dense", head_type)
+
+        out_dir = work_dir / f"out_{head_type}"
+        rc = evaluate_cli_main(
+            [
+                "--checkpoint",
+                str(ckpt_path),
+                "--dataset",
+                str(h5_path),
+                "--output-dir",
+                str(out_dir),
+                "--device",
+                "cpu",
+                "--batch-size",
+                "2",
+                "--workers",
+                "0",
+                "--post-conf-threshold",
+                "0.0",
+                "--quiet",
+            ]
+        )
+        assert rc == 0
+        summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
+        assert summary["postprocess_params"]["mode"] == expected_pp

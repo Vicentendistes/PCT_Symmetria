@@ -40,6 +40,7 @@ from src.metrics.adapters import (
     evaluate_dense_checkpoint,
     evaluate_external_predictions,
     evaluate_pointnet_global_checkpoint,
+    inspect_checkpoint_metadata,
     save_predictions_npz,
 )
 from src.metrics.core import DEFAULT_EXCLUDED_CATEGORIES, aggregate_results
@@ -513,9 +514,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     # Dense post-processing options
     parser.add_argument(
         "--postprocess",
-        default="dbscan",
-        choices=VALID_POSTPROCESS_MODES,
-        help="Post-processing mode for dense models (default: dbscan).",
+        default="auto",
+        choices=("auto", *VALID_POSTPROCESS_MODES),
+        help=(
+            "Post-processing mode for LightningSymmetryModel checkpoints "
+            "(default: auto -> 'dbscan' for head_type='dense', 'none' for 'global'/'query_attn')."
+        ),
     )
     parser.add_argument(
         "--post-conf-threshold",
@@ -600,13 +604,17 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
         raise FileNotFoundError(f"Dataset HDF5 not found: {dataset_path}")
 
     model_type = args.model_type
+    detected_head_type = "dense"
     if model_type == "auto":
         if args.predictions is not None:
             model_type = "external"
+            detected_head_type = "external"
         elif args.checkpoint is not None:
-            model_type = detect_checkpoint_model_type(args.checkpoint)
+            model_type, detected_head_type = inspect_checkpoint_metadata(args.checkpoint)
         else:
             raise ValueError("Provide either --checkpoint or --predictions.")
+    elif model_type == "dense" and args.checkpoint is not None and args.postprocess == "auto":
+        _, detected_head_type = inspect_checkpoint_metadata(args.checkpoint)
 
     if model_type == "external" and args.predictions is None:
         raise ValueError("--predictions is required when --model-type external.")
@@ -636,8 +644,11 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
         checkpoint_sha256 = compute_file_sha256(args.checkpoint)
 
     if model_type == "dense":
+        resolved_postprocess = args.postprocess
+        if resolved_postprocess == "auto":
+            resolved_postprocess = "dbscan" if detected_head_type == "dense" else "none"
         post_config = PostprocessConfig(
-            mode=args.postprocess,
+            mode=resolved_postprocess,
             conf_threshold=args.post_conf_threshold,
             dbscan_eps=args.dbscan_eps,
             dbscan_min_samples=args.dbscan_min_samples,

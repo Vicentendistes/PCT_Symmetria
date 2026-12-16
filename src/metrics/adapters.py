@@ -98,26 +98,40 @@ def _to_json_safe(obj: Any) -> Any:
     return str(obj)
 
 
-def detect_checkpoint_model_type(checkpoint_path: str | Path) -> str:
-    """Inspect a Lightning checkpoint to infer 'dense' vs 'pointnet_global'."""
+def inspect_checkpoint_metadata(checkpoint_path: str | Path) -> tuple[str, str]:
+    """Inspect a Lightning checkpoint to infer ``(model_type, head_type)``.
+
+    Returns:
+        - ``("dense", head_type)`` for ``LightningSymmetryModel`` checkpoints, where
+          ``head_type`` is ``"dense"`` (default for thesis checkpoints), ``"global"``,
+          or ``"query_attn"``.
+        - ``("pointnet_global", "global")`` for ``LightningSantelicesPointNet``.
+    """
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     hparams = ckpt.get("hyper_parameters", {}) or {}
     state_dict = ckpt.get("state_dict", {}) or {}
 
     if "encoder_type" in hparams or any(
-        k.startswith("net.normal_head.") for k in state_dict
+        k.startswith(("net.normal_head.", "net.head.")) for k in state_dict
     ):
-        return "dense"
+        head_type = str(hparams.get("head_type", "dense"))
+        return "dense", head_type
 
     if "reflection_symmetry_distance_weight" in hparams or any(
         k.startswith("net.plane_heads.") for k in state_dict
     ):
-        return "pointnet_global"
+        return "pointnet_global", "global"
 
     raise ValueError(
         f"Could not auto-detect model_type for checkpoint {checkpoint_path}. "
         "Pass --model-type dense or --model-type pointnet_global explicitly."
     )
+
+
+def detect_checkpoint_model_type(checkpoint_path: str | Path) -> str:
+    """Inspect a Lightning checkpoint to infer 'dense' vs 'pointnet_global'."""
+    model_type, _ = inspect_checkpoint_metadata(checkpoint_path)
+    return model_type
 
 
 def iter_h5_batches(
