@@ -1,38 +1,79 @@
+from __future__ import annotations
+
+import inspect
+from typing import Any, Optional
+
 import lightning
 import torch
+import torch.nn.functional as F
+
 from src.model.DenseSymmetryNet import DenseSymmetryNet
 from src.model.losses.SymPointLoss import SymPointLoss
 
+
+def sample_random_so3_matrices(batch_size: int, device: torch.device) -> torch.Tensor:
+    """Sample exact Haar-uniform 3D rotation matrices in SO(3) via normalized Gaussian quaternions."""
+    q = torch.randn((batch_size, 4), device=device, dtype=torch.float32)
+    q = F.normalize(q, dim=-1, eps=1e-8)
+    w, x, y, z = q.unbind(dim=-1)
+    return torch.stack(
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+        dim=-1,
+    ).reshape(batch_size, 3, 3)
+
+
 class LightningSymmetryModel(lightning.LightningModule):
-    def __init__(self,
-                 encoder_type: str = "PCT",
-                 learning_rate: float = 1e-4,
-                 weight_decay: float = 1e-4,
-                 amount_of_plane_normals_predicted: int = 8,
-                 w_conf: float = 1.0,
-                 w_vec: float = 1.0,
-                 w_cent: float = 1.0,
-                 w_rsd: float = 0.1,
-                 input_channels: int = 3,
-                 hidden_dim: int = 128,
-                 num_oa_layers: int = 4,
-                 num_heads: int = 4,
-                 mha_attention_mode: str = "legacy",
-                 mha_share_qk: bool = True,
-                 mha_attn_dropout: float = 0.0,
-                 mha_ffn_dropout: float = 0.0,
-                 mha_norm_type: str = "instance",
-                 mha_norm_affine: bool = False,
-                 mha_residual_scale: float = 1.0,
-                 use_conf_logits: bool = False
-                 ):
-        """
-        Lightning Module Universal para Predicción Densa de Simetrías.
-        """
+    """Unified LightningModule for dense, global, and query-attention symmetry plane detection."""
+
+    def __init__(
+        self,
+        encoder_type: str = "PCT_MHA",
+        learning_rate: float = 1e-4,
+        weight_decay: float = 1e-4,
+        amount_of_plane_normals_predicted: int = 32,
+        w_conf: float = 1.0,
+        w_vec: float = 1.0,
+        w_cent: float = 1.0,
+        w_rsd: float = 0.3,
+        input_channels: int = 3,
+        hidden_dim: int = 256,
+        num_oa_layers: int = 14,
+        num_heads: int = 8,
+        mha_attention_mode: str = "standard",
+        mha_share_qk: bool = True,
+        mha_attn_dropout: float = 0.0,
+        mha_ffn_dropout: float = 0.0,
+        mha_norm_type: str = "instance",
+        mha_norm_affine: bool = False,
+        mha_residual_scale: float = 1.0,
+        mha_ffn_ratio: int = 4,
+        mha_use_sdpa: bool = True,
+        use_conf_logits: bool = False,
+        head_type: str = "dense",
+        pointnet_use_input_tnet: bool = False,
+        pointnet_width_scale: float = 1.0,
+        query_head_dim: int = 256,
+        query_head_heads: int = 8,
+        query_head_layers: int = 2,
+        query_head_dropout: float = 0.0,
+        fused_optimizer: bool = True,
+        compile_model: bool = False,
+        debug_nan_grads: bool = False,
+        gpu_random_rotation: bool = False,
+    ) -> None:
         super().__init__()
         self.save_hyperparameters()
-        
-        # 1. El Modelo Modular (Instancia el Cerebro y el Encoder)
+
         self.net = DenseSymmetryNet(
             encoder_type=encoder_type,
             input_channels=input_channels,
@@ -47,66 +88,132 @@ class LightningSymmetryModel(lightning.LightningModule):
             mha_norm_type=mha_norm_type,
             mha_norm_affine=mha_norm_affine,
             mha_residual_scale=mha_residual_scale,
-            use_conf_logits=use_conf_logits
+            mha_ffn_ratio=mha_ffn_ratio,
+            mha_use_sdpa=mha_use_sdpa,
+            use_conf_logits=use_conf_logits,
+            head_type=head_type,
+            pointnet_use_input_tnet=pointnet_use_input_tnet,
+            pointnet_width_scale=pointnet_width_scale,
+            query_head_dim=query_head_dim,
+            query_head_heads=query_head_heads,
+            query_head_layers=query_head_layers,
+            query_head_dropout=query_head_dropout,
         )
-        
-        # 2. La Función de Pérdida (M1 + RSD)
+
         self.loss_fn = SymPointLoss(
             w_conf=w_conf,
             w_vec=w_vec,
             w_cent=w_cent,
             w_rsd=w_rsd,
-            conf_from_logits=use_conf_logits
+            conf_from_logits=use_conf_logits,
         )
 
         self.lr = learning_rate
+        self._compiled_net: Optional[Any] = None
+
+    def setup(self, stage: str) -> None:
+        if stage == "fit" and self.hparams.compile_model and self._compiled_net is None:
+            self._compiled_net = torch.compile(self.net)
+
+    def _run_net(self, points_input: torch.Tensor):
+        module = self._compiled_net if (self.training and self._compiled_net is not None) else self.net
+        return module(points_input)
 
     def configure_optimizers(self):
-        # 1. AdamW: El estándar para entrenar Transformers y evitar sobreajuste
-        # Accedemos a weight_decay a través de self.hparams que Lightning guarda automáticamente
-        optimizer = torch.optim.AdamW(
-            self.parameters(), 
-            lr=self.lr, 
-            weight_decay=self.hparams.weight_decay 
-        )
-        
-        # 2. CosineAnnealing: Baja el LR en forma de curva suave hasta llegar a eta_min
-        # Usamos self.trainer.max_epochs para que la curva calce exacto con tu YAML
+        opt_kwargs: dict[str, Any] = {
+            "lr": self.lr,
+            "weight_decay": self.hparams.weight_decay,
+        }
+        if (
+            self.hparams.fused_optimizer
+            and self.device.type == "cuda"
+            and "fused" in inspect.signature(torch.optim.AdamW).parameters
+        ):
+            opt_kwargs["fused"] = True
+
+        optimizer = torch.optim.AdamW(self.parameters(), **opt_kwargs)
+
+        max_epochs = max(1, int(getattr(self.trainer, "max_epochs", 200) or 200))
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer,
-            T_max=self.trainer.max_epochs, 
-            eta_min=1e-6
+            T_max=max_epochs,
+            eta_min=1e-6,
         )
-        
+
         return {
             "optimizer": optimizer,
             "lr_scheduler": {
                 "scheduler": scheduler,
-                "interval": "epoch", # Se actualiza al final de cada época
-                "monitor": "val_loss" # Aunque Cosine no usa el monitor, es buena práctica dejarlo
-            }
+                "interval": "epoch",
+                "monitor": "val_loss",
+            },
         }
 
-    def forward(self, x):
+    def forward(self, x: torch.Tensor):
         if x.shape[1] != 3:
-             x = x.transpose(1, 2)
+            x = x.transpose(1, 2)
         pred_n, pred_c, pred_cent = self.net(x)
         if self.hparams.use_conf_logits:
             pred_c = torch.sigmoid(pred_c)
         return pred_n, pred_c, pred_cent
 
-    def _step(self, batch, step_tag):
-        points_list = batch.get_points()
-        points = torch.stack(points_list).to(self.device).float()
-        
-        gt_normals_raw = batch.get_plane_syms()
-        gt_normals = [t.to(self.device).float() if t is not None else None for t in gt_normals_raw]
-        
-        gt_centers = torch.zeros((points.shape[0], 3), device=self.device)
+    def _apply_gpu_rotation(
+        self,
+        points: torch.Tensor,
+        gt_padded: Optional[torch.Tensor],
+        gt_normals_list: Optional[list[Optional[torch.Tensor]]],
+    ):
+        R = sample_random_so3_matrices(points.shape[0], points.device)
+        Rt = R.transpose(1, 2)
+        points = torch.bmm(points, Rt)
 
-        points_input = points.transpose(1, 2) 
-        
-        pred_n, pred_c, pred_cent = self.net(points_input)
+        if gt_padded is not None and gt_padded.shape[1] > 0:
+            gn = torch.bmm(gt_padded[..., 0:3], Rt)
+            gp = torch.bmm(gt_padded[..., 3:6], Rt)
+            gt_padded = torch.cat((gn, gp), dim=-1)
+
+        if gt_normals_list is not None:
+            rotated = []
+            for b, g in enumerate(gt_normals_list):
+                if g is None or g.shape[0] == 0:
+                    rotated.append(g)
+                else:
+                    gn = g[:, 0:3] @ Rt[b]
+                    gp = g[:, 3:6] @ Rt[b]
+                    rotated.append(torch.cat((gn, gp), dim=1))
+            gt_normals_list = rotated
+
+        return points, gt_padded, gt_normals_list
+
+    def _unpack_batch(self, batch):
+        if isinstance(batch, dict):
+            points = batch["points"].to(device=self.device, dtype=torch.float32, non_blocking=True)
+            gt_padded = batch["planar_symmetries"].to(
+                device=self.device, dtype=torch.float32, non_blocking=True
+            )
+            gt_mask = batch["planar_mask"].to(
+                device=self.device, dtype=torch.bool, non_blocking=True
+            )
+            return points, None, gt_padded, gt_mask
+
+        # Legacy SymDatasetBatcher compatibility
+        points = torch.stack(batch.get_points()).to(self.device).float()
+        gt_raw = batch.get_plane_syms()
+        gt_normals = [t.to(self.device).float() if t is not None else None for t in gt_raw]
+        return points, gt_normals, None, None
+
+    def _step(self, batch, step_tag: str) -> torch.Tensor:
+        points, gt_normals, gt_padded, gt_mask = self._unpack_batch(batch)
+
+        if step_tag == "train" and self.hparams.gpu_random_rotation:
+            points, gt_padded, gt_normals = self._apply_gpu_rotation(
+                points, gt_padded, gt_normals
+            )
+
+        gt_centers = torch.zeros((points.shape[0], 3), device=self.device, dtype=torch.float32)
+        points_input = points.transpose(1, 2).contiguous()
+
+        pred_n, pred_c, pred_cent = self._run_net(points_input)
 
         loss = self.loss_fn(
             points=points,
@@ -114,11 +221,18 @@ class LightningSymmetryModel(lightning.LightningModule):
             pred_confs=pred_c,
             pred_centers=pred_cent,
             gt_normals_list=gt_normals,
-            gt_centers=gt_centers
+            gt_centers=gt_centers,
+            gt_padded=gt_padded,
+            gt_mask=gt_mask,
         )
 
-        self.log(f"{step_tag}_loss", loss, prog_bar=True, batch_size=points.shape[0], sync_dist=True)
-        
+        self.log(
+            f"{step_tag}_loss",
+            loss,
+            prog_bar=True,
+            batch_size=points.shape[0],
+            sync_dist=True,
+        )
         return loss
 
     def training_step(self, batch, batch_idx):
@@ -131,15 +245,16 @@ class LightningSymmetryModel(lightning.LightningModule):
         return self._step(batch, "test")
 
     def predict_step(self, batch, batch_idx, dataloader_idx=0):
-        points = torch.stack(batch.get_points()).to(self.device).float()
-        points_input = points.transpose(1, 2)
+        points, _, _, _ = self._unpack_batch(batch)
+        points_input = points.transpose(1, 2).contiguous()
         pred_n, pred_c, pred_cent = self.net(points_input)
         if self.hparams.use_conf_logits:
             pred_c = torch.sigmoid(pred_c)
         return batch, pred_n, pred_c, pred_cent
 
-    def on_after_backward(self):
+    def on_after_backward(self) -> None:
+        if not self.hparams.debug_nan_grads:
+            return
         for name, param in self.net.named_parameters():
-            if param.grad is not None:
-                if param.grad.isnan().any():
-                    print(f"¡ALERTA! NaN detectado en gradientes de: {name}")
+            if param.grad is not None and param.grad.isnan().any():
+                print(f"[NaN gradient alert] {name}")

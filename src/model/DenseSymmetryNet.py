@@ -1,57 +1,92 @@
+from __future__ import annotations
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.model.heads.plane_heads import GlobalPlaneHead, QueryAttentionPlaneHead
+
+
+VALID_HEAD_TYPES = ("dense", "global", "query_attn")
+
+
 class DenseSymmetryNet(nn.Module):
-    def __init__(self, 
-                 encoder_type="PCT", 
-                 input_channels=3, 
-                 M_symmetries=8, 
-                 hidden_dim=128, 
-                 num_oa_layers=4,
-                 num_heads=4,
-                 mha_attention_mode: str = "legacy",
-                 mha_share_qk: bool = True,
-                 mha_attn_dropout: float = 0.0,
-                 mha_ffn_dropout: float = 0.0,
-                 mha_norm_type: str = "instance",
-                 mha_norm_affine: bool = False,
-                 mha_residual_scale: float = 1.0,
-                 use_conf_logits: bool = False):
+    """Modular symmetry plane network decoupling point-cloud encoders from prediction heads.
+
+    Supports ``head_type="dense"`` (default, 100% state_dict-compatible with all thesis
+    checkpoints), ``head_type="global"`` (fair global baseline using the exact same
+    encoder/loss/protocol as dense models), and ``head_type="query_attn"`` (DETR-style
+    cross-attention set prediction without DBSCAN).
+    """
+
+    def __init__(
+        self,
+        encoder_type: str = "PCT_MHA",
+        input_channels: int = 3,
+        M_symmetries: int = 32,
+        hidden_dim: int = 256,
+        num_oa_layers: int = 14,
+        num_heads: int = 8,
+        mha_attention_mode: str = "standard",
+        mha_share_qk: bool = True,
+        mha_attn_dropout: float = 0.0,
+        mha_ffn_dropout: float = 0.0,
+        mha_norm_type: str = "instance",
+        mha_norm_affine: bool = False,
+        mha_residual_scale: float = 1.0,
+        mha_ffn_ratio: int = 4,
+        mha_use_sdpa: bool = True,
+        use_conf_logits: bool = False,
+        head_type: str = "dense",
+        pointnet_use_input_tnet: bool = False,
+        pointnet_width_scale: float = 1.0,
+        query_head_dim: int = 256,
+        query_head_heads: int = 8,
+        query_head_layers: int = 2,
+        query_head_dropout: float = 0.0,
+    ) -> None:
         super().__init__()
+        if head_type not in VALID_HEAD_TYPES:
+            raise ValueError(
+                f"head_type must be one of {VALID_HEAD_TYPES}, got {head_type!r}"
+            )
+
         self.M = M_symmetries
         self.encoder_type = encoder_type
         self.use_conf_logits = use_conf_logits
+        self.head_type = head_type
         self.encoder_returns_transform = False
 
         # ==========================================
-        # 1. CARGA DINÁMICA DEL ENCODER
+        # 1. ENCODER SELECTION
         # ==========================================
         if encoder_type == "PCT":
             from src.model.encoders.PCT import PCT
+
             self.encoder = PCT(input_channels, hidden_dim, num_oa_layers)
-            self.encoder_output_dim = hidden_dim * 2
-            
+            self.encoder_output_dim = self.encoder.output_dim
+
         elif encoder_type == "PCT_TNet":
             from src.model.encoders.PCT_TNet import PCT_TNet
+
             self.encoder = PCT_TNet(input_channels, hidden_dim, num_oa_layers)
-            self.encoder_output_dim = hidden_dim * 2
+            self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
 
         elif encoder_type == "PCT_MultiScale":
             from src.model.encoders.PCT_MultiScale import PCT_MultiScale
-            self.encoder = PCT_MultiScale(input_channels, hidden_dim, num_oa_layers)
-            # La dimensión final es: (128 * 4) locales + (128 * 4) globales = 1024
-            self.encoder_output_dim = (hidden_dim * num_oa_layers) * 2
 
+            self.encoder = PCT_MultiScale(input_channels, hidden_dim, num_oa_layers)
+            self.encoder_output_dim = self.encoder.output_dim
 
         elif encoder_type == "PCT_MHA":
             from src.model.encoders.PCT_MHA import PCT_MHA
+
             self.encoder = PCT_MHA(
-                input_channels,
-                hidden_dim,
-                num_oa_layers,
-                num_heads,
+                input_channels=input_channels,
+                hidden_dim=hidden_dim,
+                num_oa_layers=num_oa_layers,
+                num_heads=num_heads,
                 attention_mode=mha_attention_mode,
                 share_qk=mha_share_qk,
                 attn_dropout=mha_attn_dropout,
@@ -59,98 +94,134 @@ class DenseSymmetryNet(nn.Module):
                 norm_type=mha_norm_type,
                 norm_affine=mha_norm_affine,
                 residual_scale=mha_residual_scale,
+                ffn_ratio=mha_ffn_ratio,
+                use_sdpa=mha_use_sdpa,
             )
-            self.encoder_output_dim = hidden_dim * 2
+            self.encoder_output_dim = self.encoder.output_dim
 
-        elif encoder_type == "PointNetDense":
+        elif encoder_type in ("PointNetDense", "PointNet"):
             from src.model.encoders.PointNetDense import DensePointNetEncoder
+
             self.encoder = DensePointNetEncoder(
                 input_channels=input_channels,
-                use_input_tnet=False,
+                use_input_tnet=pointnet_use_input_tnet,
+                width_scale=pointnet_width_scale,
             )
             self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
-            
+
         else:
-            raise ValueError(f"Encoder '{encoder_type}' no está soportado.")
+            raise ValueError(f"Encoder '{encoder_type}' is not supported.")
 
         # ==========================================
-        # 2. CABEZALES DE PREDICCIÓN
+        # 2. PREDICTION HEADS
         # ==========================================
-        concat_dim = self.encoder_output_dim
+        if head_type == "dense":
+            # Keep exact top-level attribute names (`normal_head`, `conf_head`, `center_head`)
+            # so every existing thesis checkpoint loads with strict=True without migration.
+            concat_dim = self.encoder_output_dim
+            self.normal_head = nn.Sequential(
+                nn.Conv1d(concat_dim, 512, 1),
+                nn.ReLU(),
+                nn.Conv1d(512, 256, 1),
+                nn.ReLU(),
+                nn.Conv1d(256, self.M * 3, 1),
+            )
+            conf_layers: list[nn.Module] = [
+                nn.Conv1d(concat_dim, 512, 1),
+                nn.ReLU(),
+                nn.Conv1d(512, 256, 1),
+                nn.ReLU(),
+                nn.Conv1d(256, self.M, 1),
+            ]
+            if not self.use_conf_logits:
+                conf_layers.append(nn.Sigmoid())
+            self.conf_head = nn.Sequential(*conf_layers)
+            self.center_head = nn.Sequential(
+                nn.Conv1d(concat_dim, 256, 1),
+                nn.ReLU(),
+                nn.Conv1d(256, 64, 1),
+                nn.ReLU(),
+                nn.Conv1d(64, 3, 1),
+            )
+            self.head = None
 
-        self.normal_head = nn.Sequential(
-            nn.Conv1d(concat_dim, 512, 1), nn.ReLU(),
-            nn.Conv1d(512, 256, 1), nn.ReLU(),
-            nn.Conv1d(256, self.M * 3, 1) 
-        )
-        conf_layers = [
-            nn.Conv1d(concat_dim, 512, 1), nn.ReLU(),
-            nn.Conv1d(512, 256, 1), nn.ReLU(),
-            nn.Conv1d(256, self.M, 1)
-        ]
-        if not self.use_conf_logits:
-            conf_layers.append(nn.Sigmoid())
-        self.conf_head = nn.Sequential(*conf_layers)
-        self.center_head = nn.Sequential(
-            nn.Conv1d(concat_dim, 256, 1), nn.ReLU(),
-            nn.Conv1d(256, 64, 1), nn.ReLU(),
-            nn.Conv1d(64, 3, 1)
-        )
+        elif head_type == "global":
+            self.head = GlobalPlaneHead(
+                in_dim=self.encoder.global_dim,
+                M_symmetries=self.M,
+                use_conf_logits=self.use_conf_logits,
+            )
 
-    def forward(self, x):
+        elif head_type == "query_attn":
+            self.head = QueryAttentionPlaneHead(
+                point_dim=self.encoder.point_dim,
+                global_dim=self.encoder.global_dim,
+                M_symmetries=self.M,
+                d_model=query_head_dim,
+                num_heads=query_head_heads,
+                num_layers=query_head_layers,
+                dropout=query_head_dropout,
+                use_conf_logits=self.use_conf_logits,
+            )
+
+    def forward(self, x: torch.Tensor):
         batch_size = x.size(0)
         num_points = x.size(2)
 
-        # 1. Ejecutar y desempaquetar el encoder.
-        if self.encoder_returns_transform:
-            features, trans_matrix = self.encoder(x)
-        else:
-            features = self.encoder(x)
-            trans_matrix = None
+        # 1. Encode point cloud into unified EncoderOutput
+        enc_out = self.encoder.encode(x)
+        trans_matrix = enc_out.trans_matrix
 
-        # 2. Predicciones densas.
-        pred_normals = self.normal_head(features)
-        pred_normals = pred_normals.permute(0, 2, 1)
-        pred_normals = pred_normals.reshape(
-            batch_size,
-            num_points,
-            self.M,
-            3,
-        )
-        pred_normals = F.normalize(pred_normals, dim=-1)
+        # 2. Predict symmetry planes via selected head
+        if self.head_type == "dense":
+            features = enc_out.get_dense_features()
+            # Run dense head outputs & normalization in fp32 so mixed precision
+            # (bf16/fp16) never degrades angular accuracy around the 1° threshold.
+            with torch.amp.autocast(device_type=x.device.type, enabled=False):
+                feat_f = features.float()
+                pred_normals = self.normal_head(feat_f)
+                pred_normals = pred_normals.permute(0, 2, 1).reshape(
+                    batch_size,
+                    num_points,
+                    self.M,
+                    3,
+                )
+                pred_normals = F.normalize(pred_normals, dim=-1, eps=1e-8)
 
-        pred_confs = self.conf_head(features)
-        pred_confs = pred_confs.permute(0, 2, 1)
+                pred_confs = self.conf_head(feat_f).permute(0, 2, 1)
+                pred_center = self.center_head(feat_f).permute(0, 2, 1)
 
-        pred_center = self.center_head(features)
-        pred_center = pred_center.permute(0, 2, 1)
+        elif self.head_type == "global":
+            pred_normals, pred_confs, pred_center = self.head(enc_out.get_global_feature())
 
-        # 3. Regresar al sistema original cuando existe T-Net.
+        else:  # query_attn
+            pred_normals, pred_confs, pred_center = self.head(
+                enc_out.point_features,
+                enc_out.get_global_feature(),
+            )
+
+        # 3. Map predictions back to input coordinate frame when a T-Net was used
         if trans_matrix is not None:
-            inv_matrix = torch.linalg.inv(trans_matrix)
-            pred_center = torch.bmm(pred_center, inv_matrix)
+            with torch.amp.autocast(device_type=x.device.type, enabled=False):
+                t_f = trans_matrix.float()
+                inv_matrix = torch.linalg.inv(t_f)
+                pred_center = torch.bmm(pred_center, inv_matrix)
 
-            normal_matrix = trans_matrix.transpose(1, 2)
-
-            pred_normals_flat = pred_normals.reshape(
-                batch_size,
-                num_points * self.M,
-                3,
-            )
-
-            pred_normals_flat = torch.bmm(
-                pred_normals_flat,
-                normal_matrix,
-            )
-
-            pred_normals = pred_normals_flat.reshape(
-                batch_size,
-                num_points,
-                self.M,
-                3,
-            )
-
-            pred_normals = F.normalize(pred_normals, dim=-1)
+                normal_matrix = t_f.transpose(1, 2)
+                n_pred_points = pred_normals.size(1)
+                pred_normals_flat = pred_normals.reshape(
+                    batch_size,
+                    n_pred_points * self.M,
+                    3,
+                )
+                pred_normals_flat = torch.bmm(pred_normals_flat, normal_matrix)
+                pred_normals = pred_normals_flat.reshape(
+                    batch_size,
+                    n_pred_points,
+                    self.M,
+                    3,
+                )
+                pred_normals = F.normalize(pred_normals, dim=-1, eps=1e-8)
 
         return pred_normals, pred_confs, pred_center

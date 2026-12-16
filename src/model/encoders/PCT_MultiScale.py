@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from src.model.encoders.PCT import OA, SpatiallyWeightedPooling
+from src.model.encoders.types import EncoderOutput
 
 class PCT_MultiScale(nn.Module):
     """
@@ -25,28 +26,25 @@ class PCT_MultiScale(nn.Module):
         # Si hidden_dim=128 y num_oa_layers=4, recibirá 128 * 4 = 512 canales
         self.concat_dim = hidden_dim * num_oa_layers
         self.sw_pooling = SpatiallyWeightedPooling(self.concat_dim)
+        self.point_dim = self.concat_dim
+        self.global_dim = self.concat_dim
+        self.output_dim = self.concat_dim * 2
 
-    def forward(self, x):
-        num_points = x.size(2)
-
+    def encode(self, x: torch.Tensor) -> EncoderOutput:
         x = F.relu(self.bn1(self.conv1(x)))
         x = F.relu(self.bn2(self.conv2(x)))
 
-        # --- Etapa 2: Transformer Multi-Escala ---
         oa_outputs = []
         for oa in self.oa_layers:
             x = oa(x)
             oa_outputs.append(x)
-            
-        # Concatenamos a lo largo de los canales (dim=1)
-        # Salida: (B, hidden_dim * num_oa_layers, N)
-        point_features = torch.cat(oa_outputs, dim=1) 
-        
-        # --- Etapa 3: Pooling Global ---
-        global_feature, _ = self.sw_pooling(point_features)
-        global_feature_expanded = global_feature.unsqueeze(-1).expand(-1, -1, num_points)
-        
-        # Juntamos lo local multi-escala con lo global
-        combined_features = torch.cat([point_features, global_feature_expanded], dim=1)
 
-        return combined_features
+        point_features = torch.cat(oa_outputs, dim=1)
+        global_feature, _ = self.sw_pooling(point_features)
+        return EncoderOutput(
+            point_features=point_features,
+            global_feature=global_feature,
+        )
+
+    def forward(self, x):
+        return self.encode(x).get_dense_features()

@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from src.model.encoders.PCT import OA, SpatiallyWeightedPooling
+from src.model.encoders.types import EncoderOutput
 
 class TNet(nn.Module):
     def __init__(self, k=3):
@@ -48,12 +49,13 @@ class PCT_TNet(nn.Module):
         self.bn2 = nn.BatchNorm1d(hidden_dim)
         self.oa_layers = nn.ModuleList([OA(hidden_dim) for _ in range(num_oa_layers)])
         self.sw_pooling = SpatiallyWeightedPooling(hidden_dim)
+        self.point_dim = hidden_dim
+        self.global_dim = hidden_dim
+        self.output_dim = hidden_dim * 2
 
-    def forward(self, x):
-        num_points = x.size(2)
-
+    def encode(self, x: torch.Tensor) -> EncoderOutput:
         # 1. Alineación Espacial (T-Net)
-        trans_matrix = self.t_net(x) # (B, 3, 3)
+        trans_matrix = self.t_net(x)  # (B, 3, 3)
         x_transposed = x.transpose(2, 1)
         x_aligned = torch.bmm(x_transposed, trans_matrix)
         x = x_aligned.transpose(2, 1)
@@ -65,8 +67,12 @@ class PCT_TNet(nn.Module):
             x = oa(x)
         point_features = x
         global_feature, _ = self.sw_pooling(point_features)
-        global_feature_expanded = global_feature.unsqueeze(-1).expand(-1, -1, num_points)
-        combined_features = torch.cat([point_features, global_feature_expanded], dim=1)
+        return EncoderOutput(
+            point_features=point_features,
+            global_feature=global_feature,
+            trans_matrix=trans_matrix,
+        )
 
-        # Retornamos las features Y la matriz para poder deshacer la rotación después
-        return combined_features, trans_matrix
+    def forward(self, x):
+        out = self.encode(x)
+        return out.get_dense_features(), out.trans_matrix

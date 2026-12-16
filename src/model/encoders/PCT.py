@@ -2,6 +2,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.model.encoders.types import EncoderOutput
+
 class SpatiallyWeightedPooling(nn.Module):
     """
     Spatially Weighted Pooling Module.
@@ -82,11 +84,11 @@ class PCT(nn.Module):
         self.sw_pooling = SpatiallyWeightedPooling(hidden_dim)
 
         # La dimensión de salida será (hidden_dim * 2) porque concatenamos local y global
+        self.point_dim = hidden_dim
+        self.global_dim = hidden_dim
         self.output_dim = hidden_dim * 2
 
-    def forward(self, x):
-        num_points = x.size(2)
-
+    def encode(self, x: torch.Tensor) -> EncoderOutput:
         # --- Etapa 1: Embedding Point-wise ---
         x = F.relu(self.bn1(self.conv1(x)))
         x = F.relu(self.bn2(self.conv2(x)))
@@ -94,17 +96,15 @@ class PCT(nn.Module):
         # --- Etapa 2: Transformer ---
         for oa in self.oa_layers:
             x = oa(x)
-            
-        point_features = x # (B, hidden_dim, N)
+
+        point_features = x  # (B, hidden_dim, N)
 
         # --- Etapa 3: Global Feature Extraction ---
-        global_feature, spatial_weights = self.sw_pooling(point_features)
-        
-        global_feature_expanded = global_feature.unsqueeze(-1).expand(-1, -1, num_points)
+        global_feature, _ = self.sw_pooling(point_features)
+        return EncoderOutput(
+            point_features=point_features,
+            global_feature=global_feature,
+        )
 
-        # Concatenamos features locales y globales
-        # Salida final: (B, hidden_dim*2, N)
-        combined_features = torch.cat([point_features, global_feature_expanded], dim=1)
-
-        # Retorna puramente los features extraídos
-        return combined_features
+    def forward(self, x):
+        return self.encode(x).get_dense_features()
