@@ -1,0 +1,1286 @@
+"""Reproducible, crash-tolerant MLOps experiment runner for RELELA and local runs.
+
+Implements the exact file contracts shared with `relela-bot`:
+  - `config_resolved.yaml` (immutable resolved training config)
+  - `run_meta.json`        (traceability, git commit, hostname, GPU, hub sync status)
+  - `status.json`          (atomic heartbeat for Telegram /status and watchdog alerts)
+  - `metrics.csv`          (1 row per epoch for Telegram /plot)
+  - `checkpoints/best.ckpt` & rotating `checkpoints/last.ckpt` (cleaned only after eval + hub sync)
+  - `eval/<dataset>/summary.json` (via Carril 2's unified evaluator `src.metrics.evaluate`)
+
+Resilience & FMEA guards:
+  - Hard blacklist: refuses `relela-08` GPU 0 unconditionally.
+  - Pre-flight check: verifies disk >= 20 GB and live `nvidia-smi` health/temperature.
+  - Automatic local HDF5 cache (`~/paper_cache/<dataset>`) with POSIX `flock` + `.ready` marker.
+  - Non-blocking periodic backup of `last.ckpt` every ~60 min to redundant hubs via hardlink + rsync.
+  - Smart `--resume auto` validating checkpoint readability and picking highest `global_step`.
+  - Redundant hub failover (`relela-03` primary -> `relela-06` secondary); never fails a run on hub outage.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+import importlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+SCHEMA_VERSION = 1
+
+# Hardcoded hardware blacklist shared with relela-bot
+HARD_BLOCKED_GPUS: dict[tuple[str, int], str] = {
+    ("relela-08", 0): "PROHIBIDA: fallo crónico hardware/driver que reinicia todo relela-08 en ~5 min.",
+}
+
+METRICS_CSV_FIELDS = [
+    "epoch",
+    "train_loss",
+    "val_loss",
+    "lr",
+    "epoch_sec",
+    "it_per_sec",
+    "peak_vram_gb",
+]
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def sanitize_token(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", value.strip())
+    return cleaned.strip("_") or "unnamed"
+
+
+def make_run_id(exp_id: str, seed: int) -> str:
+    return f"{sanitize_token(exp_id)}/seed_{int(seed)}"
+
+
+def make_tmux_session(exp_id: str, seed: int) -> str:
+    safe_exp = re.sub(r"[^A-Za-z0-9_-]+", "_", exp_id.strip()).strip("_") or "exp"
+    return f"paper_{safe_exp}_s{int(seed)}"[:48]
+
+
+def short_hostname() -> str:
+    return socket.gethostname().strip().lower().split(".")[0]
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=False, ensure_ascii=False) + "\n")
+
+
+def atomic_write_yaml(path: Path, payload: dict[str, Any]) -> None:
+    atomic_write_text(path, yaml.safe_dump(payload, sort_keys=False, allow_unicode=True))
+
+
+def get_git_info(repo_dir: Path = REPO_ROOT) -> tuple[str, bool]:
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=str(repo_dir),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        dirty = bool(
+            subprocess.check_output(
+                ["git", "status", "--porcelain"],
+                cwd=str(repo_dir),
+                stderr=subprocess.DEVNULL,
+                text=True,
+            ).strip()
+        )
+        return (commit or "unknown", dirty)
+    except Exception:
+        return ("unknown", False)
+
+
+@dataclass
+class RunMeta:
+    exp_id: str
+    seed: int
+    hostname: str
+    gpu_index: int
+    run_id: str = ""
+    schema_version: int = SCHEMA_VERSION
+    git_commit: str = "unknown"
+    git_dirty: bool = False
+    gpu_name: str = "unknown"
+    num_params: int | None = None
+    dataset_name: str = "unknown"
+    resumed_from: str | None = None
+    launched_by: str = "manual"
+    start_utc: str = field(default_factory=utc_now_iso)
+    end_utc: str | None = None
+    total_wall_sec: float | None = None
+    hub_synced: bool = False
+    hub_target: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.run_id:
+            self.run_id = make_run_id(self.exp_id, self.seed)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class RunStatus:
+    exp_id: str
+    seed: int
+    hostname: str
+    gpu_index: int
+    state: str
+    run_id: str = ""
+    schema_version: int = SCHEMA_VERSION
+    tmux_session: str = ""
+    pid: int | None = None
+    epoch: int = 0
+    max_epochs: int = 0
+    global_step: int = 0
+    train_loss: float | None = None
+    val_loss: float | None = None
+    best_val_loss: float | None = None
+    best_epoch: int | None = None
+    lr: float | None = None
+    it_per_sec: float | None = None
+    epoch_sec: float | None = None
+    peak_vram_gb: float | None = None
+    eta_sec: float | None = None
+    last_error: str | None = None
+    hub_synced: bool | None = None
+    updated_utc: str = field(default_factory=utc_now_iso)
+
+    def __post_init__(self) -> None:
+        if not self.run_id:
+            self.run_id = make_run_id(self.exp_id, self.seed)
+        if not self.tmux_session:
+            self.tmux_session = make_tmux_session(self.exp_id, self.seed)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _detect_tmux_session(exp_id: str, seed: int) -> str:
+    if os.environ.get("TMUX"):
+        try:
+            name = subprocess.check_output(
+                ["tmux", "display-message", "-p", "#S"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=3,
+            ).strip()
+            if name:
+                return name
+        except Exception:
+            pass
+    return make_tmux_session(exp_id, seed)
+
+
+# ---------------------------------------------------------------------------
+# Pre-flight safety guards
+# ---------------------------------------------------------------------------
+
+
+def check_hard_blacklist(hostname: str, gpu_index: int) -> None:
+    key = (hostname.strip().lower().split(".")[0], int(gpu_index))
+    if key in HARD_BLOCKED_GPUS:
+        raise RuntimeError(f"Bloqueo duro de seguridad en {key[0]}:GPU {key[1]} — {HARD_BLOCKED_GPUS[key]}")
+
+
+def check_free_disk_gb(target_path: Path, min_free_gb: float) -> float:
+    probe = target_path
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    usage = shutil.disk_usage(str(probe))
+    free_gb = usage.free / (1024.0**3)
+    if free_gb < min_free_gb:
+        raise RuntimeError(
+            f"Espacio libre insuficiente en {probe}: {free_gb:.1f} GB (< mínimo {min_free_gb:.1f} GB)."
+        )
+    return free_gb
+
+
+def query_local_gpu_health(gpu_index: int) -> tuple[str, int, int, int | None]:
+    """Return (gpu_name, vram_used_mib, util_pct, temp_c) via nvidia-smi for physical gpu_index."""
+    out = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "-i",
+            str(int(gpu_index)),
+            "--query-gpu=name,memory.used,utilization.gpu,temperature.gpu",
+            "--format=csv,noheader,nounits",
+        ],
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=8,
+    ).strip()
+    cols = [c.strip() for c in out.splitlines()[0].split(",")]
+    if len(cols) < 4:
+        raise RuntimeError(f"Salida nvidia-smi inesperada: {out}")
+    name = cols[0]
+    try:
+        vram_used = int(float(cols[1]))
+        util_pct = int(float(cols[2]))
+    except ValueError as err:
+        raise RuntimeError(f"GPU {gpu_index} en estado anómalo en nvidia-smi: {out}") from err
+    try:
+        temp_c: int | None = int(float(cols[3]))
+    except ValueError:
+        temp_c = None
+    return (name, vram_used, util_pct, temp_c)
+
+
+def run_preflight(
+    *,
+    hostname: str,
+    gpu_index: int,
+    run_dir: Path,
+    config_path: Path,
+    min_free_gb: float = 20.0,
+    max_idle_vram_mib: int = 500,
+    max_idle_temp_c: int = 55,
+    skip_gpu_check: bool = False,
+) -> str:
+    """Run mandatory pre-flight checks and return GPU name."""
+    check_hard_blacklist(hostname, gpu_index)
+    if not config_path.is_file():
+        raise FileNotFoundError(f"No existe el archivo de configuración: {config_path}")
+    check_free_disk_gb(run_dir, min_free_gb=min_free_gb)
+
+    if skip_gpu_check or gpu_index < 0:
+        return "cpu"
+
+    gpu_name, vram_used, util_pct, temp_c = query_local_gpu_health(gpu_index)
+    if vram_used >= max_idle_vram_mib or util_pct >= 15:
+        raise RuntimeError(
+            f"GPU {gpu_index} ({gpu_name}) aparece ocupada en pre-flight ({vram_used} MiB, {util_pct}%)."
+        )
+    if temp_c is not None and temp_c >= max_idle_temp_c:
+        raise RuntimeError(
+            f"GPU {gpu_index} ({gpu_name}) está caliente ({temp_c}°C >= {max_idle_temp_c}°C; posible falso libre en pausa)."
+        )
+    return gpu_name
+
+
+# ---------------------------------------------------------------------------
+# Local HDF5 dataset cache with flock
+# ---------------------------------------------------------------------------
+
+
+def _acquire_file_lock(lock_path: Path, *, exclusive: bool) -> Any:
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+", encoding="utf-8")
+    try:
+        import fcntl
+
+        mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+        fcntl.flock(handle.fileno(), mode)
+    except ImportError:
+        pass  # Windows local dev/tests
+    return handle
+
+
+def _release_file_lock(handle: Any) -> None:
+    if handle is None:
+        return
+    try:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except (ImportError, OSError):
+        pass
+    try:
+        handle.close()
+    except OSError:
+        pass
+
+
+def _expected_h5_files(src_dir: Path) -> dict[str, int]:
+    return {p.name: p.stat().st_size for p in sorted(src_dir.glob("*.h5")) if p.is_file()}
+
+
+def _is_cache_ready(cache_dir: Path, expected_sizes: dict[str, int] | None = None) -> bool:
+    ready_file = cache_dir / ".ready"
+    if not ready_file.is_file():
+        return False
+    try:
+        meta = json.loads(ready_file.read_text(encoding="utf-8"))
+        files: dict[str, int] = meta.get("files", {})
+    except (OSError, ValueError):
+        return False
+    if not files:
+        return False
+    for name, size in files.items():
+        p = cache_dir / name
+        if not p.is_file() or p.stat().st_size != size:
+            return False
+    if expected_sizes:
+        for name, size in expected_sizes.items():
+            if files.get(name) != size:
+                return False
+    return True
+
+
+def prepare_local_dataset_cache(
+    dataset_arg: str,
+    *,
+    cache_root: Path,
+    data_root: Path,
+) -> tuple[Path, bool]:
+    """Ensure dataset HDF5s exist locally and return (local_dataset_dir, used_cache).
+
+    - If `dataset_arg` is already an existing local directory (outside `/data`), use it directly.
+    - Otherwise copy from `<data_root>/<dataset_name>` into `<cache_root>/<dataset_name>` under `flock`.
+    """
+    raw_path = Path(dataset_arg).expanduser()
+    if raw_path.is_dir() and not str(raw_path.resolve()).startswith("/data/"):
+        return (raw_path.resolve(), False)
+
+    dataset_name = raw_path.name if raw_path.is_dir() else dataset_arg.strip().strip("/")
+    src_dir = raw_path if raw_path.is_dir() else (data_root / dataset_name)
+    dst_dir = cache_root.expanduser() / dataset_name
+    lock_file = cache_root.expanduser() / f".{sanitize_token(dataset_name)}.lock"
+
+    expected_sizes = _expected_h5_files(src_dir) if src_dir.is_dir() else None
+
+    lock_h = _acquire_file_lock(lock_file, exclusive=True)
+    try:
+        if _is_cache_ready(dst_dir, expected_sizes=expected_sizes):
+            return (dst_dir, True)
+
+        if not src_dir.is_dir():
+            raise FileNotFoundError(
+                f"No se encontró el dataset {dataset_name!r} ni en caché ({dst_dir}) ni en {src_dir}."
+            )
+
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        h5_files = sorted(src_dir.glob("*.h5"))
+        if not h5_files:
+            raise FileNotFoundError(f"No hay archivos .h5 en {src_dir}")
+
+        if shutil.which("rsync"):
+            cmd = [
+                "rsync",
+                "-a",
+                "--delay-updates",
+                "--include=*.h5",
+                "--exclude=*",
+                f"{str(src_dir).rstrip('/')}/",
+                f"{str(dst_dir).rstrip('/')}/",
+            ]
+            if shutil.which("timeout"):
+                cmd = ["timeout", "-k", "3", "240", *cmd]
+            subprocess.run(cmd, check=True)
+        else:
+            for src_file in h5_files:
+                tmp_dst = dst_dir / f".{src_file.name}.tmp"
+                shutil.copy2(src_file, tmp_dst)
+                os.replace(tmp_dst, dst_dir / src_file.name)
+
+        copied_sizes = _expected_h5_files(dst_dir)
+        atomic_write_json(
+            dst_dir / ".ready",
+            {"dataset": dataset_name, "source": str(src_dir), "files": copied_sizes, "updated_utc": utc_now_iso()},
+        )
+        return (dst_dir, True)
+    finally:
+        _release_file_lock(lock_h)
+
+
+def cleanup_local_cache_if_unused(cache_root: Path, dataset_name: str) -> bool:
+    """Delete cached dataset ONLY if we can acquire a non-blocking exclusive lock (no active readers)."""
+    dst_dir = cache_root.expanduser() / dataset_name
+    if not dst_dir.is_dir():
+        return False
+    lock_file = cache_root.expanduser() / f".{sanitize_token(dataset_name)}.lock"
+    handle = lock_file.open("a+", encoding="utf-8")
+    try:
+        try:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        except ImportError:
+            pass
+        shutil.rmtree(dst_dir, ignore_errors=True)
+        return True
+    finally:
+        _release_file_lock(handle)
+
+
+# ---------------------------------------------------------------------------
+# Smart Auto-Resume checkpoint selector
+# ---------------------------------------------------------------------------
+
+
+def _read_checkpoint_step(path: Path) -> int | None:
+    """Validate that a trusted local Lightning checkpoint is readable and return its global_step."""
+    if not path.is_file() or path.stat().st_size < 128:
+        return None
+    import torch
+
+    try:
+        payload = torch.load(path, map_location="cpu", weights_only=False)
+    except Exception:
+        return None
+    if not isinstance(payload, dict) or "state_dict" not in payload:
+        return None
+    step = payload.get("global_step")
+    return int(step) if isinstance(step, (int, float)) else 0
+
+
+def resolve_resume_checkpoint(resume_arg: str | None, run_dir: Path) -> Path | None:
+    """Select the freshest readable checkpoint when `--resume auto` or validate an explicit path."""
+    if not resume_arg:
+        return None
+    if resume_arg.strip().lower() != "auto":
+        explicit = Path(resume_arg).expanduser()
+        if _read_checkpoint_step(explicit) is None:
+            raise RuntimeError(f"Checkpoint explícito ilegible o corrupto: {explicit}")
+        return explicit
+
+    candidates: list[Path] = []
+    for rel in [
+        "checkpoints/last.ckpt",
+        "recovery/last.ckpt",
+        "checkpoints/best.ckpt",
+    ]:
+        p = run_dir / rel
+        if p.is_file():
+            candidates.append(p)
+    ckpt_dir = run_dir / "checkpoints"
+    if ckpt_dir.is_dir():
+        for p in sorted(ckpt_dir.glob("*.ckpt")):
+            if p not in candidates:
+                candidates.append(p)
+
+    best_path: Path | None = None
+    best_step = -1
+    for cand in candidates:
+        step = _read_checkpoint_step(cand)
+        if step is not None and step > best_step:
+            best_step = step
+            best_path = cand
+    return best_path
+
+
+# ---------------------------------------------------------------------------
+# Hub failover sync & decoupled periodic backup
+# ---------------------------------------------------------------------------
+
+
+def parse_hub_spec(spec: str | None) -> tuple[str, str] | None:
+    if not spec or ":" not in spec:
+        return None
+    host, path = spec.split(":", 1)
+    host = host.strip().lower()
+    path = path.strip()
+    return (host, path) if (host and path) else None
+
+
+def _inter_node_ssh_cmd() -> str:
+    key = Path.home() / ".ssh" / "id_ed25519_paper_sync"
+    parts = [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=8",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+    ]
+    if key.is_file():
+        parts.extend(["-i", str(key)])
+    return " ".join(shlex.quote(p) for p in parts)
+
+
+def _rsync_to_hub_endpoint(
+    src_dir: Path,
+    *,
+    run_id: str,
+    hub_host: str,
+    hub_path: str,
+    local_hostname: str,
+    subpath: str = "",
+    exclude_last: bool = True,
+    timeout_sec: int = 120,
+) -> tuple[bool, str]:
+    """Push `src_dir` to `hub_host:hub_path/run_id[/subpath]` over direct DCC LAN or local copy."""
+    rel = f"{run_id}/{subpath}".rstrip("/")
+    dst_raw = f"{hub_path.rstrip('/')}/{rel}/"
+    excludes = ["--exclude=checkpoints/last.ckpt"] if exclude_last else []
+
+    if hub_host == local_hostname:
+        dst_local = Path(dst_raw).expanduser()
+        dst_local.mkdir(parents=True, exist_ok=True)
+        if shutil.which("rsync"):
+            cmd = ["rsync", "-az", "--delay-updates", *excludes, f"{str(src_dir).rstrip('/')}/", f"{str(dst_local)}/"]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_sec)
+            return (res.returncode == 0, (res.stderr or res.stdout).strip())
+        # Fallback pure Python copy (Windows tests / no rsync)
+        for item in src_dir.rglob("*"):
+            rel_item = item.relative_to(src_dir)
+            if exclude_last and rel_item.as_posix() == "checkpoints/last.ckpt":
+                continue
+            target = dst_local / rel_item
+            if item.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, target)
+        return (True, "copied locally")
+
+    if not shutil.which("rsync"):
+        return (False, "rsync no instalado")
+
+    lan_host = f"{hub_host}.dcc.uchile.cl"
+    ssh_cmd = _inter_node_ssh_cmd()
+    user = os.environ.get("USER") or "vimunoz"
+    mkdir_remote = f'mkdir -p "$HOME"/{shlex.quote(dst_raw[2:])}' if dst_raw.startswith("~/") else f"mkdir -p {shlex.quote(dst_raw)}"
+    mk = subprocess.run(
+        [*shlex.split(ssh_cmd), f"{user}@{lan_host}", mkdir_remote],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if mk.returncode != 0:
+        return (False, f"mkdir {hub_host}: {(mk.stderr or mk.stdout).strip()[:160]}")
+
+    cmd = [
+        "rsync",
+        "-az",
+        "--delay-updates",
+        *excludes,
+        "-e",
+        ssh_cmd,
+        f"{str(src_dir).rstrip('/')}/",
+        f"{user}@{lan_host}:{dst_raw}",
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_sec)
+    return (res.returncode == 0, (res.stderr or res.stdout).strip()[:160])
+
+
+def sync_run_with_failover(
+    run_dir: Path,
+    *,
+    run_id: str,
+    hub_endpoints: list[tuple[str, str]],
+    local_hostname: str,
+) -> tuple[bool, str | None, list[str]]:
+    """Try hubs in order (primary -> secondary). Returns (ok, chosen_hub, errors)."""
+    errors: list[str] = []
+    for hub_host, hub_path in hub_endpoints:
+        try:
+            ok, msg = _rsync_to_hub_endpoint(
+                run_dir,
+                run_id=run_id,
+                hub_host=hub_host,
+                hub_path=hub_path,
+                local_hostname=local_hostname,
+                exclude_last=True,
+                timeout_sec=180,
+            )
+        except Exception as err:
+            ok, msg = False, str(err)
+        if ok:
+            # Clean any old recovery/last.ckpt on the synced hub
+            _cleanup_hub_recovery(run_id, hub_host, hub_path, local_hostname)
+            return (True, f"{hub_host}:{hub_path}", errors)
+        errors.append(f"{hub_host}: {msg}")
+    return (False, None, errors)
+
+
+def _cleanup_hub_recovery(run_id: str, hub_host: str, hub_path: str, local_hostname: str) -> None:
+    rel_rec = f"{hub_path.rstrip('/')}/{run_id}/recovery"
+    try:
+        if hub_host == local_hostname:
+            shutil.rmtree(Path(rel_rec).expanduser(), ignore_errors=True)
+        else:
+            lan_host = f"{hub_host}.dcc.uchile.cl"
+            user = os.environ.get("USER") or "vimunoz"
+            rm_cmd = f'rm -rf "$HOME"/{shlex.quote(rel_rec[2:])}' if rel_rec.startswith("~/") else f"rm -rf {shlex.quote(rel_rec)}"
+            subprocess.run([*shlex.split(_inter_node_ssh_cmd()), f"{user}@{lan_host}", rm_cmd], timeout=15, capture_output=True)
+    except Exception:
+        pass
+
+
+def spawn_nonblocking_recovery_backup(
+    run_dir: Path,
+    *,
+    run_id: str,
+    hub_endpoints: list[tuple[str, str]],
+    local_hostname: str,
+) -> subprocess.Popen | None:
+    """Snapshot `last.ckpt` via instant hardlink and push to hub in a detached background subprocess."""
+    last_ckpt = run_dir / "checkpoints" / "last.ckpt"
+    if not last_ckpt.is_file() or not hub_endpoints:
+        return None
+    snap_dir = run_dir / ".recovery_staging"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_ckpt = snap_dir / "last.ckpt"
+    try:
+        if snap_ckpt.exists():
+            snap_ckpt.unlink()
+        try:
+            os.link(last_ckpt, snap_ckpt)
+        except OSError:
+            shutil.copy2(last_ckpt, snap_ckpt)
+        for meta_name in ("config_resolved.yaml", "run_meta.json", "metrics.csv", "status.json"):
+            src = run_dir / meta_name
+            if src.is_file():
+                shutil.copy2(src, snap_dir / meta_name)
+    except OSError:
+        return None
+
+    # Spawn a detached Python helper so training never waits on network I/O
+    helper_code = (
+        "import sys; from pathlib import Path; "
+        f"sys.path.insert(0, {str(REPO_ROOT)!r}); "
+        "from scripts.run_experiment import _rsync_to_hub_endpoint; "
+        f"eps = {hub_endpoints!r}; "
+        f"src = Path({str(snap_dir)!r}); "
+        f"rid = {run_id!r}; lh = {local_hostname!r}\n"
+        "for h, p in eps:\n"
+        "  try:\n"
+        "    ok, _ = _rsync_to_hub_endpoint(src, run_id=rid, hub_host=h, hub_path=p, local_hostname=lh, subpath='recovery', exclude_last=False, timeout_sec=120)\n"
+        "    if ok: break\n"
+        "  except Exception: pass\n"
+    )
+    return subprocess.Popen(
+        [sys.executable, "-c", helper_code],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Dynamic instantiation from YAML config
+# ---------------------------------------------------------------------------
+
+
+def _instantiate_from_spec(spec: Any) -> Any:
+    if isinstance(spec, dict):
+        if "class_path" in spec:
+            module_path, _, cls_name = str(spec["class_path"]).rpartition(".")
+            mod = importlib.import_module(module_path)
+            cls = getattr(mod, cls_name)
+            init_args = {k: _instantiate_from_spec(v) for k, v in (spec.get("init_args") or {}).items()}
+            return cls(**init_args)
+        return {k: _instantiate_from_spec(v) for k, v in spec.items()}
+    if isinstance(spec, list):
+        return [_instantiate_from_spec(item) for item in spec]
+    return spec
+
+
+def resolve_training_config(
+    raw_cfg: dict[str, Any],
+    *,
+    seed: int,
+    dataset_path: Path,
+    precision: str | None = None,
+    batch_size: int | None = None,
+    accumulate_grad_batches: int | None = None,
+    max_epochs: int | None = None,
+    accelerator: str | None = None,
+) -> dict[str, Any]:
+    cfg = json.loads(json.dumps(raw_cfg))  # deep copy plain YAML structures
+    cfg["seed_everything"] = int(seed)
+    cfg.setdefault("trainer", {})
+    cfg.setdefault("model", {})
+    cfg.setdefault("data", {})
+
+    cfg["data"]["dataset_path"] = str(dataset_path)
+    if batch_size is not None:
+        cfg["data"]["batch_size"] = int(batch_size)
+    if precision is not None:
+        cfg["trainer"]["precision"] = str(precision)
+    if accumulate_grad_batches is not None:
+        cfg["trainer"]["accumulate_grad_batches"] = int(accumulate_grad_batches)
+    if max_epochs is not None:
+        cfg["trainer"]["max_epochs"] = int(max_epochs)
+    if accelerator is not None:
+        cfg["trainer"]["accelerator"] = str(accelerator)
+        if accelerator == "cpu":
+            cfg["trainer"]["devices"] = 1
+    else:
+        # When running on GPU with CUDA_VISIBLE_DEVICES masked to 1 GPU, device index is [0]
+        cfg["trainer"]["devices"] = [0]
+    return cfg
+
+
+def append_metrics_row(csv_path: Path, row: dict[str, Any]) -> None:
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    need_header = not csv_path.is_file() or csv_path.stat().st_size == 0
+    with csv_path.open("a", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=METRICS_CSV_FIELDS)
+        if need_header:
+            writer.writeheader()
+        writer.writerow({k: row.get(k, "") for k in METRICS_CSV_FIELDS})
+
+
+def build_monitor_callback(
+    *,
+    run_dir: Path,
+    status: RunStatus,
+    hub_endpoints: list[tuple[str, str]],
+    heartbeat_interval_sec: float = 60.0,
+    backup_interval_sec: float = 3600.0,
+    backup_min_elapsed_sec: float = 1800.0,
+):
+    """Create the Lightning Callback that writes status.json, metrics.csv, and triggers backups."""
+    import lightning
+    import torch
+
+    class PaperMonitorCallback(lightning.Callback):
+        def __init__(self) -> None:
+            self._train_start_mono = time.monotonic()
+            self._epoch_start_mono = time.monotonic()
+            self._epoch_steps = 0
+            self._last_heartbeat_mono = 0.0
+            self._last_backup_mono = time.monotonic()
+            self._last_ckpt_mtime: float = 0.0
+            self._backup_proc: subprocess.Popen | None = None
+            self._epoch_durations: list[float] = []
+            self._last_train_loss: float | None = None
+
+        def _flush_status(self, trainer: lightning.Trainer) -> None:
+            status.epoch = int(trainer.current_epoch)
+            status.max_epochs = int(trainer.max_epochs or 0)
+            status.global_step = int(trainer.global_step)
+            if torch.cuda.is_available():
+                try:
+                    status.peak_vram_gb = round(torch.cuda.max_memory_allocated() / (1024.0**3), 3)
+                except Exception:
+                    pass
+            status.updated_utc = utc_now_iso()
+            atomic_write_json(run_dir / "status.json", status.to_dict())
+            self._last_heartbeat_mono = time.monotonic()
+
+        def on_fit_start(self, trainer: lightning.Trainer, pl_module: lightning.LightningModule) -> None:
+            status.state = "running"
+            self._train_start_mono = time.monotonic()
+            self._flush_status(trainer)
+
+        def on_train_epoch_start(self, trainer: lightning.Trainer, pl_module: lightning.LightningModule) -> None:
+            self._epoch_start_mono = time.monotonic()
+            self._epoch_steps = 0
+
+        def on_train_batch_end(
+            self,
+            trainer: lightning.Trainer,
+            pl_module: lightning.LightningModule,
+            outputs: Any,
+            batch: Any,
+            batch_idx: int,
+        ) -> None:
+            self._epoch_steps += 1
+            loss_val = None
+            if isinstance(outputs, dict) and "loss" in outputs:
+                loss_val = float(outputs["loss"].detach().item())
+            elif isinstance(outputs, torch.Tensor):
+                loss_val = float(outputs.detach().item())
+            if loss_val is not None:
+                if not math.isfinite(loss_val):
+                    raise RuntimeError(f"Non-finite train_loss detected ({loss_val}) at step {trainer.global_step}")
+                self._last_train_loss = loss_val
+
+            now = time.monotonic()
+            if (now - self._last_heartbeat_mono) >= heartbeat_interval_sec:
+                elapsed_ep = max(1e-3, now - self._epoch_start_mono)
+                status.it_per_sec = round(self._epoch_steps / elapsed_ep, 3)
+                status.train_loss = round(self._last_train_loss, 6) if self._last_train_loss is not None else status.train_loss
+                self._flush_status(trainer)
+
+        def on_validation_epoch_end(self, trainer: lightning.Trainer, pl_module: lightning.LightningModule) -> None:
+            if trainer.sanity_checking:
+                return
+            metrics = trainer.callback_metrics
+            epoch_sec = max(1e-3, time.monotonic() - self._epoch_start_mono)
+            self._epoch_durations.append(epoch_sec)
+            if len(self._epoch_durations) > 5:
+                self._epoch_durations.pop(0)
+
+            train_loss = metrics.get("train_loss")
+            val_loss = metrics.get("val_loss")
+            t_val = float(train_loss.detach().item()) if isinstance(train_loss, torch.Tensor) else self._last_train_loss
+            v_val = float(val_loss.detach().item()) if isinstance(val_loss, torch.Tensor) else None
+
+            if v_val is not None and not math.isfinite(v_val):
+                raise RuntimeError(f"Non-finite val_loss detected ({v_val}) at epoch {trainer.current_epoch}")
+
+            lr_val: float | None = None
+            if trainer.optimizers:
+                lr_val = float(trainer.optimizers[0].param_groups[0].get("lr", 0.0))
+
+            status.train_loss = round(t_val, 6) if t_val is not None else None
+            status.val_loss = round(v_val, 6) if v_val is not None else None
+            status.lr = lr_val
+            status.epoch_sec = round(epoch_sec, 2)
+            status.it_per_sec = round(self._epoch_steps / epoch_sec, 3) if self._epoch_steps > 0 else status.it_per_sec
+            if v_val is not None and (status.best_val_loss is None or v_val < status.best_val_loss):
+                status.best_val_loss = round(v_val, 6)
+                status.best_epoch = int(trainer.current_epoch)
+
+            rem_epochs = max(0, int(trainer.max_epochs or 0) - int(trainer.current_epoch) - 1)
+            avg_ep = sum(self._epoch_durations) / len(self._epoch_durations)
+            status.eta_sec = round(rem_epochs * avg_ep, 1)
+
+            self._flush_status(trainer)
+            append_metrics_row(
+                run_dir / "metrics.csv",
+                {
+                    "epoch": int(trainer.current_epoch),
+                    "train_loss": status.train_loss if status.train_loss is not None else "",
+                    "val_loss": status.val_loss if status.val_loss is not None else "",
+                    "lr": f"{lr_val:.8g}" if lr_val is not None else "",
+                    "epoch_sec": status.epoch_sec,
+                    "it_per_sec": status.it_per_sec if status.it_per_sec is not None else "",
+                    "peak_vram_gb": status.peak_vram_gb if status.peak_vram_gb is not None else "",
+                },
+            )
+            self._maybe_trigger_backup()
+
+        def _maybe_trigger_backup(self) -> None:
+            if not hub_endpoints or backup_interval_sec <= 0:
+                return
+            now = time.monotonic()
+            if (now - self._train_start_mono) < backup_min_elapsed_sec:
+                return
+            if (now - self._last_backup_mono) < backup_interval_sec:
+                return
+            if self._backup_proc is not None and self._backup_proc.poll() is None:
+                return  # previous backup still running
+            last_ckpt = run_dir / "checkpoints" / "last.ckpt"
+            if not last_ckpt.is_file():
+                return
+            mtime = last_ckpt.stat().st_mtime
+            if mtime <= self._last_ckpt_mtime:
+                return
+            self._backup_proc = spawn_nonblocking_recovery_backup(
+                run_dir,
+                run_id=status.run_id,
+                hub_endpoints=hub_endpoints,
+                local_hostname=status.hostname,
+            )
+            self._last_backup_mono = now
+            self._last_ckpt_mtime = mtime
+
+    return PaperMonitorCallback()
+
+
+# ---------------------------------------------------------------------------
+# Auto-evaluation via Carril 2's unified evaluator
+# ---------------------------------------------------------------------------
+
+
+def _resolve_eval_h5(dataset_spec: str, *, cache_root: Path, data_root: Path) -> tuple[str, Path]:
+    p = Path(dataset_spec).expanduser()
+    if p.is_file():
+        return (p.parent.name or p.stem, p)
+    local_dir, _ = prepare_local_dataset_cache(dataset_spec, cache_root=cache_root, data_root=data_root)
+    for fname in ("test.h5", "shapenet.h5"):
+        cand = local_dir / fname
+        if cand.is_file():
+            return (local_dir.name, cand)
+    h5s = sorted(local_dir.glob("*.h5"))
+    if h5s:
+        return (local_dir.name, h5s[0])
+    raise FileNotFoundError(f"No se encontró archivo .h5 de evaluación en {local_dir}")
+
+
+def run_post_train_evaluations(
+    *,
+    checkpoint_path: Path,
+    eval_datasets: list[str],
+    run_dir: Path,
+    run_id: str,
+    cache_root: Path,
+    data_root: Path,
+    device: str = "auto",
+) -> list[Path]:
+    from src.metrics.evaluate import parse_args as eval_parse_args, run_evaluation
+
+    summary_paths: list[Path] = []
+    eval_csv = run_dir / "evaluations.csv"
+    for ds_spec in eval_datasets:
+        ds_name, h5_path = _resolve_eval_h5(ds_spec, cache_root=cache_root, data_root=data_root)
+        out_dir = run_dir / "eval" / ds_name
+        argv = [
+            "--checkpoint",
+            str(checkpoint_path),
+            "--dataset",
+            str(h5_path),
+            "--output-dir",
+            str(out_dir),
+            "--run-name",
+            run_id.replace("/", "_"),
+            "--append-csv",
+            str(eval_csv),
+            "--device",
+            device,
+            "--quiet",
+        ]
+        eval_args = eval_parse_args(argv)
+        run_evaluation(eval_args)
+        summary_paths.append(out_dir / "summary.json")
+    return summary_paths
+
+
+# ---------------------------------------------------------------------------
+# Main CLI & orchestration
+# ---------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="RELELA reproducible experiment runner")
+    p.add_argument("--exp-id", required=True, help="Experiment identifier, e.g. E20_pct_mha14_rsd03")
+    p.add_argument("--seed", type=int, required=True, help="Random seed (e.g. 13, 17, 29)")
+    p.add_argument("--config", type=Path, required=True, help="Base YAML config in configs/paper/")
+    p.add_argument("--gpu", type=int, default=0, help="Physical GPU index (use -1 for CPU)")
+    p.add_argument("--dataset", required=True, help="Dataset name (in /data/vimunoz) or local directory path")
+    p.add_argument("--run-dir", type=Path, required=True, help="Run output directory")
+    p.add_argument("--cache-dir", type=Path, default=Path.home() / "paper_cache", help="Local HDF5 cache root")
+    p.add_argument("--data-root", type=Path, default=Path("/data/vimunoz"), help="Read-only dataset source root")
+    p.add_argument("--eval-datasets", default="", help="Comma-separated datasets to evaluate post-train")
+    p.add_argument("--resume", default=None, help="'auto' or explicit checkpoint path")
+    p.add_argument("--hub-primary", default="relela-03:~/paper_runs", help="Primary hub host:path")
+    p.add_argument("--hub-secondary", default="relela-06:~/paper_runs_mirror", help="Secondary hub host:path")
+    p.add_argument("--launched-by", default="manual", choices=["bot", "manual", "agent"])
+    p.add_argument("--cleanup-cache", action="store_true", help="Remove local dataset cache post-run if unused")
+    p.add_argument("--min-free-gb", type=float, default=20.0, help="Minimum free disk GB for pre-flight")
+    p.add_argument("--backup-interval-min", type=float, default=60.0, help="Periodic last.ckpt backup interval (0=off)")
+    p.add_argument("--precision", default=None, help="Override trainer.precision (e.g. bf16-mixed, 32-true)")
+    p.add_argument("--batch-size", type=int, default=None, help="Override data.batch_size")
+    p.add_argument("--accumulate-grad-batches", type=int, default=None, help="Override trainer.accumulate_grad_batches")
+    p.add_argument("--max-epochs", type=int, default=None, help="Override trainer.max_epochs")
+    p.add_argument("--accelerator", default=None, choices=["gpu", "cpu"], help="Override trainer.accelerator")
+    p.add_argument("--skip-preflight", action="store_true", help="Skip live nvidia-smi pre-flight (hard blacklist still enforced)")
+    p.add_argument("--skip-eval", action="store_true", help="Skip post-train unified evaluation")
+    p.add_argument("--skip-hub-sync", action="store_true", help="Skip pushing finished run to hubs")
+    p.add_argument("--dry-run", action="store_true", help="Run pre-flight, cache, and config resolution without training")
+    return p
+
+
+def run_experiment(args: argparse.Namespace) -> int:
+    hostname = short_hostname()
+    run_id = make_run_id(args.exp_id, args.seed)
+    run_dir = args.run_dir.expanduser()
+    run_dir.mkdir(parents=True, exist_ok=True)
+    tmux_session = _detect_tmux_session(args.exp_id, args.seed)
+    git_commit, git_dirty = get_git_info()
+
+    hub_endpoints: list[tuple[str, str]] = []
+    if not args.skip_hub_sync:
+        for spec in (args.hub_primary, args.hub_secondary):
+            parsed = parse_hub_spec(spec)
+            if parsed is not None:
+                hub_endpoints.append(parsed)
+
+    status = RunStatus(
+        exp_id=args.exp_id,
+        seed=args.seed,
+        hostname=hostname,
+        gpu_index=args.gpu,
+        state="starting",
+        run_id=run_id,
+        tmux_session=tmux_session,
+        pid=os.getpid(),
+    )
+    atomic_write_json(run_dir / "status.json", status.to_dict())
+
+    start_mono = time.monotonic()
+    meta = RunMeta(
+        exp_id=args.exp_id,
+        seed=args.seed,
+        hostname=hostname,
+        gpu_index=args.gpu,
+        run_id=run_id,
+        git_commit=git_commit,
+        git_dirty=git_dirty,
+        dataset_name=Path(args.dataset).name,
+        launched_by=args.launched_by,
+    )
+
+    cache_read_lock = None
+    used_cache = False
+    cached_dataset_name = Path(args.dataset).name
+
+    # Convert SIGTERM into KeyboardInterrupt so Lightning exits cleanly
+    def _handle_sigterm(signum, frame):
+        raise KeyboardInterrupt("SIGTERM received")
+
+    prev_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
+
+    try:
+        # 1. Pre-flight safety checks
+        skip_gpu = args.skip_preflight or args.accelerator == "cpu" or args.gpu < 0
+        gpu_name = run_preflight(
+            hostname=hostname,
+            gpu_index=args.gpu,
+            run_dir=run_dir,
+            config_path=args.config.expanduser(),
+            min_free_gb=args.min_free_gb,
+            skip_gpu_check=skip_gpu,
+        )
+        meta.gpu_name = gpu_name
+
+        # 2. Local HDF5 dataset cache
+        status.state = "caching_data"
+        status.updated_utc = utc_now_iso()
+        atomic_write_json(run_dir / "status.json", status.to_dict())
+
+        local_dataset_dir, used_cache = prepare_local_dataset_cache(
+            args.dataset,
+            cache_root=args.cache_dir,
+            data_root=args.data_root,
+        )
+        cached_dataset_name = local_dataset_dir.name
+        meta.dataset_name = cached_dataset_name
+        if used_cache:
+            # Hold shared lock while reading cache so sibling runs don't delete it
+            cache_read_lock = _acquire_file_lock(
+                args.cache_dir.expanduser() / f".{sanitize_token(cached_dataset_name)}.lock",
+                exclusive=False,
+            )
+
+        # 3. Resolve & freeze config_resolved.yaml
+        raw_cfg = yaml.safe_load(args.config.expanduser().read_text(encoding="utf-8")) or {}
+        resolved_cfg = resolve_training_config(
+            raw_cfg,
+            seed=args.seed,
+            dataset_path=local_dataset_dir,
+            precision=args.precision,
+            batch_size=args.batch_size,
+            accumulate_grad_batches=args.accumulate_grad_batches,
+            max_epochs=args.max_epochs,
+            accelerator=args.accelerator,
+        )
+        atomic_write_yaml(run_dir / "config_resolved.yaml", resolved_cfg)
+
+        # 4. Resolve resume checkpoint (if requested)
+        resume_ckpt = resolve_resume_checkpoint(args.resume, run_dir)
+        meta.resumed_from = str(resume_ckpt) if resume_ckpt is not None else None
+        atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+
+        if args.dry_run:
+            status.state = "finished"
+            status.updated_utc = utc_now_iso()
+            atomic_write_json(run_dir / "status.json", status.to_dict())
+            print(f"[DRY-RUN OK] run_id={run_id} dataset={local_dataset_dir} resume={resume_ckpt}")
+            return 0
+
+        # 5. Build Lightning model, datamodule, callbacks & trainer
+        import lightning
+        import torch
+        from lightning.pytorch.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
+        from src.dataset.SymDataModule import SymDataModule
+        from src.model.LightningSymmetryModel import LightningSymmetryModel
+
+        torch.set_float32_matmul_precision("high")
+        lightning.seed_everything(int(resolved_cfg["seed_everything"]), workers=True)
+
+        model_kwargs = _instantiate_from_spec(resolved_cfg.get("model") or {})
+        data_kwargs = _instantiate_from_spec(resolved_cfg.get("data") or {})
+        model = LightningSymmetryModel(**model_kwargs)
+        datamodule = SymDataModule(**data_kwargs)
+
+        meta.num_params = sum(p.numel() for p in model.parameters())
+        atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+
+        ckpt_dir = run_dir / "checkpoints"
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_callback = ModelCheckpoint(
+            dirpath=str(ckpt_dir),
+            filename="best",
+            monitor="val_loss",
+            mode="min",
+            save_top_k=1,
+            save_last=True,
+            enable_version_counter=False,
+        )
+
+        trainer_cfg = dict(resolved_cfg.get("trainer") or {})
+        raw_callbacks = trainer_cfg.pop("callbacks", None) or []
+        trainer_cfg.pop("logger", None)
+
+        callbacks: list[Any] = [ckpt_callback]
+        for cb_spec in raw_callbacks:
+            if isinstance(cb_spec, dict):
+                cp = str(cb_spec.get("class_path", ""))
+                # ModelCheckpoint is standardized above; LearningRateMonitor requires a Lightning logger
+                # (PaperMonitorCallback already logs lr per epoch to metrics.csv and status.json).
+                if cp.endswith("ModelCheckpoint") or cp.endswith("LearningRateMonitor"):
+                    continue
+                callbacks.append(_instantiate_from_spec(cb_spec))
+
+        monitor_cb = build_monitor_callback(
+            run_dir=run_dir,
+            status=status,
+            hub_endpoints=hub_endpoints,
+            backup_interval_sec=max(0.0, args.backup_interval_min * 60.0),
+        )
+        callbacks.append(monitor_cb)
+
+        trainer = lightning.Trainer(
+            default_root_dir=str(run_dir),
+            logger=False,
+            callbacks=callbacks,
+            **trainer_cfg,
+        )
+
+        # 6. Fit
+        trainer.fit(
+            model=model,
+            datamodule=datamodule,
+            ckpt_path=str(resume_ckpt) if resume_ckpt is not None else None,
+        )
+
+        # Choose best checkpoint for evaluation
+        best_ckpt = Path(ckpt_callback.best_model_path) if ckpt_callback.best_model_path else (ckpt_dir / "best.ckpt")
+        if not best_ckpt.is_file():
+            best_ckpt = ckpt_dir / "last.ckpt"
+
+        # 7. Automatic post-train unified evaluation
+        if not args.skip_eval and best_ckpt.is_file():
+            status.state = "evaluating"
+            status.updated_utc = utc_now_iso()
+            atomic_write_json(run_dir / "status.json", status.to_dict())
+            eval_list = [x.strip() for x in args.eval_datasets.split(",") if x.strip()] or [str(local_dataset_dir)]
+            eval_device = "cpu" if (args.accelerator == "cpu" or args.gpu < 0) else "auto"
+            run_post_train_evaluations(
+                checkpoint_path=best_ckpt,
+                eval_datasets=eval_list,
+                run_dir=run_dir,
+                run_id=run_id,
+                cache_root=args.cache_dir,
+                data_root=args.data_root,
+                device=eval_device,
+            )
+
+        # 8. Mark finished before hub push so the synced hub copy reflects state="finished"
+        meta.end_utc = utc_now_iso()
+        meta.total_wall_sec = round(time.monotonic() - start_mono, 2)
+        status.eta_sec = 0.0
+
+        hub_ok = False
+        hub_target: str | None = None
+        if hub_endpoints:
+            status.state = "syncing"
+            status.updated_utc = utc_now_iso()
+            atomic_write_json(run_dir / "status.json", status.to_dict())
+
+            # Write finished status/meta right before pushing (or update after if failover fails)
+            meta.hub_synced = True
+            status.state = "finished"
+            status.hub_synced = True
+            status.updated_utc = utc_now_iso()
+            atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+            atomic_write_json(run_dir / "status.json", status.to_dict())
+
+            hub_ok, hub_target, sync_errors = sync_run_with_failover(
+                run_dir,
+                run_id=run_id,
+                hub_endpoints=hub_endpoints,
+                local_hostname=hostname,
+            )
+            meta.hub_synced = hub_ok
+            meta.hub_target = hub_target
+            status.hub_synced = hub_ok
+            if not hub_ok:
+                atomic_write_text(run_dir / ".sync_pending", "\n".join(sync_errors) + "\n")
+            else:
+                (run_dir / ".sync_pending").unlink(missing_ok=True)
+        else:
+            hub_ok = True  # explicit --skip-hub-sync
+            meta.hub_synced = True
+            status.state = "finished"
+            status.hub_synced = True
+
+        # 9. Persist final metadata locally & safe cleanup of last.ckpt
+        status.updated_utc = utc_now_iso()
+        atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+        atomic_write_json(run_dir / "status.json", status.to_dict())
+
+        # Remove last.ckpt ONLY after fit + eval + confirmed hub sync (and best.ckpt exists)
+        if hub_ok and (ckpt_dir / "best.ckpt").is_file():
+            (ckpt_dir / "last.ckpt").unlink(missing_ok=True)
+            shutil.rmtree(run_dir / ".recovery_staging", ignore_errors=True)
+
+        return 0
+
+    except KeyboardInterrupt as exc:
+        status.state = "interrupted"
+        status.last_error = str(exc) or "Interrumpido (SIGINT/SIGTERM)"
+        status.updated_utc = utc_now_iso()
+        atomic_write_json(run_dir / "status.json", status.to_dict())
+        meta.end_utc = utc_now_iso()
+        meta.total_wall_sec = round(time.monotonic() - start_mono, 2)
+        atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+        return 130
+
+    except Exception as exc:
+        tb_tail = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))[-1200:]
+        status.state = "failed"
+        status.last_error = tb_tail
+        status.updated_utc = utc_now_iso()
+        atomic_write_json(run_dir / "status.json", status.to_dict())
+        meta.end_utc = utc_now_iso()
+        meta.total_wall_sec = round(time.monotonic() - start_mono, 2)
+        atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
+        print(tb_tail, file=sys.stderr)
+        return 1
+
+    finally:
+        signal.signal(signal.SIGTERM, prev_sigterm)
+        _release_file_lock(cache_read_lock)
+        if args.cleanup_cache and used_cache and status.state == "finished":
+            cleanup_local_cache_if_unused(args.cache_dir, cached_dataset_name)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return run_experiment(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
