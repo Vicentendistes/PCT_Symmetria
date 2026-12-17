@@ -481,3 +481,13 @@ def test_all_paper_configs_are_valid_and_legacy_free() -> None:
             # Instantiate LightningSymmetryModel directly from YAML model kwargs
             m = LightningSymmetryModel(**cfg["model"])
             assert m.hparams.mha_attention_mode in ("standard", "pct")
+            # Validate finalized T0-0 efficiency defaults
+            assert cfg["trainer"]["precision"] == "16-mixed", f"{path.name}: expected 16-mixed"
+            eff_bs = cfg["data"]["batch_size"] * cfg["trainer"]["accumulate_grad_batches"]
+            assert eff_bs == 64, f"{path.name}: expected effective batch size 64, got {eff_bs}"
+            assert cfg["data"]["preload_ram"] is True
+            assert cfg["data"]["n_workers"] == 0
+            if "no_rot" in path.stem:
+                assert cfg["model"]["gpu_random_rotation"] is False
+            else:
+                assert cfg["model"]["gpu_random_rotation"] is True

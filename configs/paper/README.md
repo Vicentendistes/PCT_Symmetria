@@ -22,7 +22,11 @@ All thesis-era configs (`E01..E21`, `O01..O06`, `legacy` attention, `*_old.yaml`
 * **`baselines/` (Historical reproduction via `main_pointnet.py`):**
   * `pointnet_global_santelices_hard100k.yaml` — Original Santelices baseline protocol (`batch_format: "legacy"`).
 
-## Notes on Defaults & `T0-0` Benchmark Overrides
-* Exact, zero-drift optimizations are enabled by default: `mha_use_sdpa: true` (contiguous `EFFICIENT_ATTENTION`), vectorized `SymPointLoss`, `use_conf_logits: true`, `fused_optimizer: true`, deterministic `val_transform: IdentityTransform`, `n_workers: 4`, `pin_memory: true`.
-* `precision: 32-true` remains the default until the controlled RELELA `T0-0` benchmark validates `bf16-mixed` / `16-mixed` convergence against the `1°` threshold (override via `--trainer.precision=bf16-mixed --data.batch_size=64 --trainer.accumulate_grad_batches=1`).
-* For multi-seed runs (`13`, `17`, `29`), override `--seed_everything=<S>` (and `dataset_path` when using local cache `~/paper_cache/...`).
+## Notes on Defaults (`T0-0` Verified Preset)
+* **Validated training preset (`T0-0` closed on RELELA RTX 3090 + RTX A6000):**
+  * `trainer.precision: 16-mixed` (**10-bit mantissa FP16 AMP** + FP32 forced in prediction heads, unit-normal normalization, and `SymPointLoss` + `use_conf_logits: true`). Preferred over `bf16-mixed` because `bf16`'s 7-bit mantissa causes 6.3× larger forward angular drift (`p99=0.176°`, `max=1.26°` > `1.0°`) and `-0.81` to `-1.53 pts` drop on `Filtered mAP_Std` at `1.0°`, whereas `16-mixed` matches/exceeds strict `FP32` (`0.7080` vs `0.7008` `Filtered mAP_Std`, `p99=0.028°`, `0.000% > 0.5°`, `0–1` GradScaler drops) and works on all GPUs (Turing + Ampere).
+  * `data.batch_size: 64`, `trainer.accumulate_grad_batches: 1` (effective batch size `64`, `7.94 GB` peak VRAM for `PCT-MHA L14`; `pct_mha_l14_pct_attn.yaml` uses `32 × 2` since `pct` attention does not use SDPA).
+  * `data.preload_ram: true`, `data.n_workers: 0`, `data.pin_memory: true`, `model.gpu_random_rotation: true` (with `IdentityTransform` on CPU; `gpu_random_rotation: false` on `pct_mha_l14_rsd03_no_rot.yaml`), achieving `5.01 ms/shape` (`5.85 min/epoch` train on `Hard-100k`, **~20–22 h** for 200 epochs vs **~5.3 days** originally — **4.63×** vs clean baseline / **~6.5×** vs original thesis training).
+  * `compile_model: false` (PyTorch `2.5.1+cu121` + Triton `3.1.0` hits CUDA illegal memory access on `InstanceNorm1d` + `SDPA`).
+  * Evaluation always runs in pure `FP32` via Carril 2's unified evaluator (`src.metrics.evaluate`).
+* For multi-seed runs (`13`, `17`, `29`), pass `--seed <S>` to `scripts/run_experiment.py` (or `--seed_everything=<S>` in LightningCLI).
