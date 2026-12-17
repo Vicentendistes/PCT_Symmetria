@@ -22,6 +22,11 @@ All thesis-era configs (`E01..E21`, `O01..O06`, `legacy` attention, `*_old.yaml`
 * **`baselines/` (Historical reproduction via `main_pointnet.py`):**
   * `pointnet_global_santelices_hard100k.yaml` — Original Santelices baseline protocol (`batch_format: "legacy"`, `32-true` kept intentionally for historical reproduction).
 
+* **`finetune/` (Transferencia a ShapeNet-850, ejecutable en Colab con `notebooks/colab_paper_runner.ipynb`):**
+  * `e20_shapenet_ft.yaml` — Fine-tuning de `E20` (`--init-from-checkpoint E20.ckpt`), `lr=3e-5`, `80` épocas, `EarlyStopping(patience=25)`, `B=32 × acc=2`.
+  * `e20_shapenet_scratch.yaml` — Control desde cero (misma arquitectura y folds), `lr=1e-4`, `150` épocas, `EarlyStopping(patience=40)`.
+  * Datos: `python utils/split_shapenet.py` genera `data/ShapeNet_Symmetry_850-folds/fold_{0,1,2}/{train,valid,test}.h5` (3 tests disjuntos estratificados por nº de planos `K`, `seed=42`, cobertura 850/850). Pasar `--dataset .../fold_k`; evaluar transferencia en `ScanObject_Symmetry_Final`.
+
 ## Protocol Clarifications (Thesis vs `paper` Branch)
 * **New modular heads (not thesis legacy):** In the approved thesis (`tesis-aprobada-v1`), only the dense head (for PCT variants and `PointNetDense`) plus the historical Santelices 32-MLP global baseline (`PN-G`) were trained. `GlobalPlaneHead`, `QueryAttentionPlaneHead`, and `configs/paper/core/pointnet_global_fair.yaml` were newly introduced in the `paper` refactor to cleanly enable `T1-3` and `T2-6`.
 * **`pointnet_dense.yaml` (`w_rsd=0.3` vs historical `0.1`):** `w_rsd` was our own design choice (not specified by Santelices). The historical thesis checkpoint `PN-D` was trained with `w_rsd=0.1`, whereas `configs/paper/core/pointnet_dense.yaml` sets `w_rsd=0.3` to match `E20` (`pct_mha_l14_rsd03.yaml`) so that architectural comparisons use the exact same loss weights (comparing `0.1` vs `0.3` on `PointNetDense` remains optional if needed).

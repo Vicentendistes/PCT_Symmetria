@@ -673,3 +673,39 @@ def test_all_paper_configs_are_valid_and_legacy_free() -> None:
     assert isinstance(m_def.hparams.weight_decay, float)
     assert isinstance(m_def.hparams.cent_reg_weight, float)
     assert m_def.configure_optimizers()["optimizer"].param_groups[0]["weight_decay"] == pytest.approx(1e-4)
+
+
+@pytest.mark.parametrize(
+    ("name", "lr", "max_epochs", "patience"),
+    [
+        ("e20_shapenet_ft.yaml", 0.00003, 80, 25),
+        ("e20_shapenet_scratch.yaml", 0.0001, 150, 40),
+    ],
+)
+def test_finetune_configs_shapenet_e20(name: str, lr: float, max_epochs: int, patience: int) -> None:
+    from lightning.pytorch.callbacks import EarlyStopping
+
+    cfg = yaml.safe_load((REPO_ROOT / "configs" / "paper" / "finetune" / name).read_text(encoding="utf-8"))
+    _assert_no_numeric_strings(cfg, name)
+
+    m = cfg["model"]
+    assert (m["encoder_type"], m["num_oa_layers"], m["head_type"]) == ("PCT_MHA", 14, "dense")
+    assert m["w_rsd"] == pytest.approx(0.3) and m["w_cent"] == pytest.approx(1.0)
+    assert m["cent_mode"] == "plane" and m["cent_reg_weight"] == pytest.approx(0.05)
+    assert m["use_conf_logits"] is True and m["gpu_random_rotation"] is True
+    assert isinstance(m["learning_rate"], float) and m["learning_rate"] == pytest.approx(lr)
+    assert isinstance(m["weight_decay"], float) and m["weight_decay"] == pytest.approx(0.0001)
+
+    t = cfg["trainer"]
+    assert t["precision"] == "16-mixed" and t["max_epochs"] == max_epochs
+    assert t["accumulate_grad_batches"] == 2 and cfg["data"]["batch_size"] == 32
+    assert cfg["data"]["preload_ram"] is True and cfg["data"]["n_workers"] == 0
+
+    es_specs = [c for c in t["callbacks"] if c["class_path"].endswith("EarlyStopping")]
+    assert len(es_specs) == 1
+    es = EarlyStopping(**es_specs[0]["init_args"])
+    assert es.patience == patience and isinstance(es.min_delta, float)
+    assert abs(es.min_delta) == pytest.approx(0.0001)
+
+    model = LightningSymmetryModel(**m)
+    assert model.configure_optimizers()["optimizer"].param_groups[0]["lr"] == pytest.approx(lr)
