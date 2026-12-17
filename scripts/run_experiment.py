@@ -938,7 +938,14 @@ def run_post_train_evaluations(
     data_root: Path,
     device: str = "auto",
 ) -> list[Path]:
+    import torch
     from src.metrics.evaluate import parse_args as eval_parse_args, run_evaluation
+
+    # Guarantee strict FP32 evaluation (100% identical to T0-2, no TF32/AMP drift)
+    torch.set_float32_matmul_precision("highest")
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
 
     summary_paths: list[Path] = []
     eval_csv = run_dir / "evaluations.csv"
@@ -958,6 +965,8 @@ def run_post_train_evaluations(
             str(eval_csv),
             "--device",
             device,
+            "--amp",
+            "none",
             "--quiet",
         ]
         eval_args = eval_parse_args(argv)
