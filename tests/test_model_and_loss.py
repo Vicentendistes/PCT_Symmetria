@@ -79,9 +79,13 @@ def _reference_sym_point_loss(
 
         dot = torch.matmul(P_n, G_n.t())
         cost_angle = (1.0 - dot.abs()).mean(dim=0)
-        offset_pred = (P_cent.unsqueeze(1) * P_n).sum(dim=-1).mean(dim=0)
+        sign_align = torch.where(dot >= 0.0, 1.0, -1.0)
+        offset_pred_raw = (P_cent.unsqueeze(1) * P_n).sum(dim=-1)
         offset_gt = (G_p * G_n).sum(dim=-1)
-        cost = cost_angle + 0.5 * (offset_pred.unsqueeze(1) - offset_gt.unsqueeze(0)).abs()
+        cost_offset = (
+            sign_align * offset_pred_raw.unsqueeze(-1) - offset_gt[None, None, :]
+        ).abs().mean(dim=0)
+        cost = cost_angle + 0.5 * cost_offset
         row_ind, col_ind = linear_sum_assignment(cost.detach().cpu().numpy())
         matched = row_ind[np.argsort(col_ind)]
 
@@ -360,19 +364,147 @@ def test_lightning_mixed_precision_with_grad_clip_disables_fused_adamw_safely(pr
 @pytest.mark.skipif(not REAL_E20_CKPT.exists(), reason="Local E20 checkpoint not present")
 def test_real_e20_checkpoint_loads_strict_and_sdpa_matches_manual() -> None:
     model_sdpa = LightningSymmetryModel.load_from_checkpoint(str(REAL_E20_CKPT), map_location="cpu").eval()
+    assert model_sdpa.hparams.cent_mode == "origin"
+    assert model_sdpa.hparams.use_conf_logits is False
+
     model_manual = LightningSymmetryModel.load_from_checkpoint(
         str(REAL_E20_CKPT), map_location="cpu", mha_use_sdpa=False
     ).eval()
+
+    # Loading historical E20 weights (use_conf_logits=False) into a use_conf_logits=True model
+    # must succeed with strict=True (Sigmoid has no parameters) and yield identical probabilities.
+    ckpt = torch.load(str(REAL_E20_CKPT), map_location="cpu", weights_only=False)
+    hp = dict(ckpt["hyper_parameters"])
+    hp.pop("mha_attention_mode", None)
+    hp.pop("use_conf_logits", None)
+    model_logits = LightningSymmetryModel(**hp, mha_attention_mode="standard", use_conf_logits=True).eval()
+    model_logits.load_state_dict(ckpt["state_dict"], strict=True)
 
     torch.manual_seed(0)
     pts = torch.randn(1, 3, 64)
     with torch.inference_mode():
         n1, c1, p1 = model_sdpa(pts)
         n2, c2, p2 = model_manual(pts)
+        n3, c3, p3 = model_logits(pts)
 
     assert torch.allclose(n1, n2, atol=1e-4, rtol=1e-4)
     assert torch.allclose(c1, c2, atol=1e-4, rtol=1e-4)
     assert torch.allclose(p1, p2, atol=1e-4, rtol=1e-4)
+    assert torch.allclose(n1, n3, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(c1, c3, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(p1, p3, atol=1e-6, rtol=1e-6)
+
+
+def test_cent_mode_plane_vs_origin_off_origin_slide_invariance_and_k0() -> None:
+    B, N_pts, N_pred, M = 1, 16, 16, 4
+    pts = torch.zeros(B, N_pts, 3)
+    # Off-origin GT plane: x = 0.7 (normal [1, 0, 0], anchor [0.7, 0, 0])
+    gt_plane = torch.tensor([[[1.0, 0.0, 0.0, 0.7, 0.0, 0.0]]])
+    gt_mask = torch.ones((B, 1), dtype=torch.bool)
+    pn = torch.zeros(B, N_pred, M, 3)
+    pn[:, :, :, 0] = 1.0
+    pc = torch.full((B, N_pred, M), 0.5)
+
+    loss_origin = SymPointLoss(w_conf=0.0, w_vec=0.0, w_cent=1.0, w_rsd=0.0, cent_mode="origin")
+    loss_plane = SymPointLoss(w_conf=0.0, w_vec=0.0, w_cent=1.0, w_rsd=0.0, cent_mode="plane", cent_reg_weight=0.0)
+    loss_plane_reg = SymPointLoss(w_conf=0.0, w_vec=0.0, w_cent=1.0, w_rsd=0.0, cent_mode="plane", cent_reg_weight=0.05)
+
+    p_on_plane = torch.tensor([[[0.7, 0.0, 0.0]]]).expand(B, N_pred, 3).clone()
+    p_slid = torch.tensor([[[0.7, 1.5, -2.3]]]).expand(B, N_pred, 3).clone()
+    p_off_plane = torch.tensor([[[0.95, 1.5, -2.3]]]).expand(B, N_pred, 3).clone()
+
+    # origin mode penalizes exact off-origin anchor by 0.7; plane mode gives 0.0
+    assert abs(loss_origin(pts, pn, pc, p_on_plane, gt_padded=gt_plane, gt_mask=gt_mask).item() - 0.7) < 1e-6
+    assert abs(loss_plane(pts, pn, pc, p_on_plane, gt_padded=gt_plane, gt_mask=gt_mask).item()) < 1e-6
+
+    # Exact invariance to sliding p_pred along the GT plane when cent_reg_weight=0
+    assert abs(loss_plane(pts, pn, pc, p_slid, gt_padded=gt_plane, gt_mask=gt_mask).item()) < 1e-6
+    # Point-to-plane distance = |0.95 - 0.7| = 0.25
+    assert abs(loss_plane(pts, pn, pc, p_off_plane, gt_padded=gt_plane, gt_mask=gt_mask).item() - 0.25) < 1e-6
+
+    # Mild regularizer prefers minimum-norm anchor on the plane over drifted anchor
+    l_min = loss_plane_reg(pts, pn, pc, p_on_plane, gt_padded=gt_plane, gt_mask=gt_mask).item()
+    l_drifted = loss_plane_reg(pts, pn, pc, p_slid, gt_padded=gt_plane, gt_mask=gt_mask).item()
+    assert l_drifted > l_min > 0.0
+
+    # K=0 safety: both all-K=0 batch and mixed batch produce finite loss and ZERO pcent.grad on K=0
+    loss_full = SymPointLoss(w_conf=1.0, w_vec=1.0, w_cent=1.0, w_rsd=0.3, cent_mode="plane", cent_reg_weight=0.05)
+    pcent_k0 = torch.randn(2, N_pred, 3, requires_grad=True)
+    pn_k0 = F.normalize(torch.randn(2, N_pred, M, 3), dim=-1)
+    pc_k0 = torch.full((2, N_pred, M), 0.5, requires_grad=True)
+    pts_k0 = torch.randn(2, N_pts, 3)
+
+    l_all_empty = loss_full(pts_k0, pn_k0, pc_k0, pcent_k0, gt_normals_list=[None, torch.empty((0, 6))])
+    assert torch.isfinite(l_all_empty)
+    l_all_empty.backward()
+    assert pcent_k0.grad is None or torch.all(pcent_k0.grad == 0.0)
+
+    pcent_mix = torch.randn(2, N_pred, 3, requires_grad=True)
+    l_mix = loss_full(
+        pts_k0,
+        pn_k0,
+        pc_k0.detach(),
+        pcent_mix,
+        gt_normals_list=[None, torch.tensor([[1.0, 0.0, 0.0, 0.7, 0.0, 0.0]])],
+    )
+    assert torch.isfinite(l_mix)
+    l_mix.backward()
+    assert torch.all(pcent_mix.grad[0] == 0.0)
+    assert torch.isfinite(pcent_mix.grad[1]).all() and pcent_mix.grad[1].abs().sum() > 0.0
+
+    with pytest.raises(ValueError):
+        SymPointLoss(cent_mode="invalid")
+    with pytest.raises(ValueError):
+        SymPointLoss(cent_mode="plane", cent_reg_weight=-0.1)
+
+
+def test_cost_offset_is_antipodal_invariant_on_off_origin_planes() -> None:
+    torch.manual_seed(7)
+    B, N_pts, N_pred, M = 3, 16, 16, 8
+    pts = torch.randn(B, N_pts, 3)
+    pn = F.normalize(torch.randn(B, N_pred, M, 3), dim=-1)
+    pc = torch.randn(B, N_pred, M)
+    pcent = torch.randn(B, N_pred, 3) + 0.6
+
+    gt_list = []
+    for b in range(B):
+        gn = F.normalize(torch.randn(2, 3), dim=-1)
+        gp = gn * 0.8 + torch.randn(2, 3) * 0.2  # strong off-origin offset
+        gt_list.append(torch.cat([gn, gp], dim=1))
+
+    loss_fn = SymPointLoss(conf_from_logits=True, cent_mode="plane", cent_reg_weight=0.05)
+
+    p1 = pn.detach().clone().requires_grad_(True)
+    c1 = pc.detach().clone().requires_grad_(True)
+    a1 = pcent.detach().clone().requires_grad_(True)
+    l1 = loss_fn(pts, p1, c1, a1, gt_normals_list=gt_list)
+    l1.backward()
+
+    # Global antipodal flip P_n -> -P_n and random per-(b, n, m) sign flips must give identical loss & grads
+    signs = torch.where(torch.rand(B, N_pred, M, 1) > 0.5, 1.0, -1.0)
+    for flipped_pn in (-pn, pn * signs):
+        p2 = flipped_pn.detach().clone().requires_grad_(True)
+        c2 = pc.detach().clone().requires_grad_(True)
+        a2 = pcent.detach().clone().requires_grad_(True)
+        l2 = loss_fn(pts, p2, c2, a2, gt_normals_list=gt_list)
+        l2.backward()
+        assert abs(l1.item() - l2.item()) < 1e-5
+        assert torch.allclose(c1.grad, c2.grad, atol=1e-5, rtol=1e-5)
+        assert torch.allclose(a1.grad, a2.grad, atol=1e-5, rtol=1e-5)
+
+    # Explicitly check that an exact antipodal off-origin match wins Hungarian matching
+    # over a slightly tilted normal of positive sign.
+    gt_single = [torch.tensor([[1.0, 0.0, 0.0, 0.8, 0.0, 0.0]])]
+    pn_match = torch.zeros(1, 4, 2, 3)
+    pn_match[:, :, 0, :] = torch.tensor([-1.0, 0.0, 0.0])  # exact antipodal match
+    pn_match[:, :, 1, :] = F.normalize(torch.tensor([0.95, 0.31, 0.0]), dim=0)  # tilted positive normal
+    pcent_match = torch.tensor([[[0.8, 0.0, 0.0]]]).expand(1, 4, 3)
+    # Give head 0 high logit (+5) and head 1 low logit (-5): if head 0 wins, L_conf is near 0
+    pc_good = torch.tensor([[[5.0, -5.0]]]).expand(1, 4, 2)
+    pc_bad = torch.tensor([[[-5.0, 5.0]]]).expand(1, 4, 2)
+    loss_conf_only = SymPointLoss(w_conf=1.0, w_vec=0.0, w_cent=0.0, w_rsd=0.0, conf_from_logits=True)
+    assert loss_conf_only(pts[:1], pn_match, pc_good, pcent_match, gt_single).item() < 0.05
+    assert loss_conf_only(pts[:1], pn_match, pc_bad, pcent_match, gt_single).item() > 1.0
 
 
 def test_global_head_checkpoint_works_with_unified_evaluator() -> None:
@@ -467,7 +599,27 @@ def test_sym_datamodule_multiprocess_preload_and_deterministic_val() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _assert_no_numeric_strings(obj: object, ctx: str) -> None:
+    """Fail if PyYAML 1.1 parsed any numeric/scientific-notation hyperparameter as str."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            _assert_no_numeric_strings(v, f"{ctx}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            _assert_no_numeric_strings(v, f"{ctx}[{i}]")
+    elif isinstance(obj, str):
+        # Allow legitimate non-numeric strings (paths, names, modes, '16-mixed', etc.),
+        # but reject anything float()-parseable like '1e-4' or '0.0001'.
+        try:
+            float(obj)
+        except ValueError:
+            return
+        raise AssertionError(f"Numeric hyperparameter parsed as str at {ctx}: {obj!r}")
+
+
 def test_all_paper_configs_are_valid_and_legacy_free() -> None:
+    from lightning.pytorch.callbacks import EarlyStopping
+
     paper_dir = REPO_ROOT / "configs" / "paper"
     yamls = sorted(paper_dir.rglob("*.yaml"))
     assert len(yamls) >= 12
@@ -477,17 +629,47 @@ def test_all_paper_configs_are_valid_and_legacy_free() -> None:
         assert '"legacy"' not in raw_text and "'legacy'" not in raw_text
         cfg = yaml.safe_load(raw_text)
         assert "model" in cfg and "data" in cfg and "trainer" in cfg
+        _assert_no_numeric_strings(cfg, path.name)
+
         if path.parent.name in ("core", "ablations"):
-            # Instantiate LightningSymmetryModel directly from YAML model kwargs
+            # Instantiate LightningSymmetryModel & optimizer directly from YAML model kwargs
             m = LightningSymmetryModel(**cfg["model"])
             assert m.hparams.mha_attention_mode in ("standard", "pct")
-            # Validate finalized T0-0 efficiency defaults
+            assert isinstance(m.hparams.learning_rate, float)
+            assert isinstance(m.hparams.weight_decay, float)
+            assert isinstance(m.hparams.cent_reg_weight, float)
+            opt_cfg = m.configure_optimizers()
+            assert opt_cfg["optimizer"].param_groups[0]["weight_decay"] == pytest.approx(0.0001)
+
+            # Verify EarlyStopping callback instantiates with float min_delta
+            for cb in cfg["trainer"].get("callbacks", []):
+                if cb.get("class_path", "").endswith("EarlyStopping"):
+                    es = EarlyStopping(**cb["init_args"])
+                    assert isinstance(es.min_delta, float) and abs(es.min_delta) == pytest.approx(0.0001)
+
+            # Validate finalized T0-0 efficiency & cent_mode="plane" defaults
             assert cfg["trainer"]["precision"] == "16-mixed", f"{path.name}: expected 16-mixed"
             eff_bs = cfg["data"]["batch_size"] * cfg["trainer"]["accumulate_grad_batches"]
             assert eff_bs == 64, f"{path.name}: expected effective batch size 64, got {eff_bs}"
             assert cfg["data"]["preload_ram"] is True
             assert cfg["data"]["n_workers"] == 0
+            assert cfg["model"]["cent_mode"] == "plane"
+            assert cfg["model"]["cent_reg_weight"] == pytest.approx(0.05)
             if "no_rot" in path.stem:
                 assert cfg["model"]["gpu_random_rotation"] is False
             else:
                 assert cfg["model"]["gpu_random_rotation"] is True
+
+    # Defensive float cast in LightningSymmetryModel when strings are passed directly
+    m_def = LightningSymmetryModel(
+        encoder_type="PointNet",
+        head_type="global",
+        learning_rate="1e-4",  # type: ignore[arg-type]
+        weight_decay="1e-4",  # type: ignore[arg-type]
+        cent_mode="plane",
+        cent_reg_weight="0.05",  # type: ignore[arg-type]
+    )
+    assert isinstance(m_def.hparams.learning_rate, float)
+    assert isinstance(m_def.hparams.weight_decay, float)
+    assert isinstance(m_def.hparams.cent_reg_weight, float)
+    assert m_def.configure_optimizers()["optimizer"].param_groups[0]["weight_decay"] == pytest.approx(1e-4)

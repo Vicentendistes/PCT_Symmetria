@@ -9,13 +9,22 @@ import torch.nn.functional as F
 from scipy.optimize import linear_sum_assignment
 
 
+VALID_CENT_MODES = ("origin", "plane")
+
+
 class SymPointLoss(nn.Module):
     """Vectorized Hungarian-matched symmetry plane loss (dense N_pred=N or global N_pred=1).
 
-    Mathematically identical to the thesis SymPointLoss (max diff ~1e-7 in fp32), while
-    eliminating per-sample GPU->CPU syncs by computing all B cost matrices on GPU in one
-    batched op, doing a single CPU transfer for the B small (M x K) Hungarian problems,
-    and vectorizing L_conf, L_vec, L_cent, and L_RSD across the batch.
+    Mathematically identical to the thesis SymPointLoss (max diff ~1e-7 in fp32) when
+    ``cent_mode="origin"``, while eliminating per-sample GPU->CPU syncs by computing all
+    B cost matrices on GPU in one batched op, doing a single CPU transfer for the B small
+    (M x K) Hungarian problems, and vectorizing L_conf, L_vec, L_cent, and L_RSD across
+    the batch.
+
+    When ``cent_mode="plane"``, ``L_cent`` supervises the point-to-plane distance from the
+    predicted anchor ``pred_centers`` to each valid ground-truth plane ``(G_p, G_n)``,
+    avoiding the origin-centered bias on off-origin symmetry planes (with an optional mild
+    L1 anchor regularizer ``cent_reg_weight`` to prevent drift along the plane).
     """
 
     def __init__(
@@ -25,13 +34,25 @@ class SymPointLoss(nn.Module):
         w_cent: float = 1.0,
         w_rsd: float = 0.3,
         conf_from_logits: bool = False,
+        cent_mode: str = "origin",
+        cent_reg_weight: float = 0.0,
     ) -> None:
         super().__init__()
+        if cent_mode not in VALID_CENT_MODES:
+            raise ValueError(
+                f"cent_mode must be one of {VALID_CENT_MODES}, got {cent_mode!r}"
+            )
+        if cent_reg_weight < 0.0:
+            raise ValueError(
+                f"cent_reg_weight must be >= 0.0, got {cent_reg_weight!r}"
+            )
         self.w_conf = float(w_conf)
         self.w_vec = float(w_vec)
         self.w_cent = float(w_cent)
         self.w_rsd = float(w_rsd)
         self.conf_from_logits = bool(conf_from_logits)
+        self.cent_mode = str(cent_mode)
+        self.cent_reg_weight = float(cent_reg_weight)
 
     def _confidence_loss_none(
         self,
@@ -124,9 +145,15 @@ class SymPointLoss(nn.Module):
                 dot = torch.einsum("bnmc,bkc->bnmk", P_n_norm, G_n_norm)
                 cost_angle = (1.0 - dot.abs()).mean(dim=1)  # (B, M, K_max)
 
-                offset_pred = (pcent.unsqueeze(2) * P_n_norm).sum(dim=-1).mean(dim=1)  # (B, M)
-                offset_gt = (G_p * G_n_norm).sum(dim=-1)                               # (B, K_max)
-                cost_offset = (offset_pred.unsqueeze(2) - offset_gt.unsqueeze(1)).abs()
+                # Sign-aligned plane offset: orient P_n_norm to the same hemisphere as G_n_norm
+                # so antipodal normal matches (P_n == -G_n) get zero offset penalty off-origin.
+                sign_align = torch.where(dot >= 0.0, 1.0, -1.0)  # (B, N_pred, M, K_max)
+                offset_pred_raw = (pcent.unsqueeze(2) * P_n_norm).sum(dim=-1)  # (B, N_pred, M)
+                offset_gt = (G_p * G_n_norm).sum(dim=-1)                       # (B, K_max)
+                cost_offset = (
+                    sign_align * offset_pred_raw.unsqueeze(-1)
+                    - offset_gt[:, None, None, :]
+                ).abs().mean(dim=1)  # (B, M, K_max)
 
                 cost_matrix = cost_angle + 0.5 * cost_offset  # (B, M, K_max)
                 cost_cpu = cost_matrix.cpu().numpy()
@@ -191,10 +218,23 @@ class SymPointLoss(nn.Module):
             loss_vec_per_b = (vec_err.sum(dim=(1, 2)) / (float(N_pred) * k_counts)) * has_gt
 
             # ============================================================
-            # Eq (4): Center Loss (L_cent) - L1 norm
+            # Eq (4): Center / Anchor Loss (L_cent)
             # ============================================================
-            cent_diff = pcent - gcent.unsqueeze(1)  # (B, N_pred, 3)
-            loss_cent_per_b = cent_diff.abs().sum(dim=-1).mean(dim=1) * has_gt
+            if self.cent_mode == "origin":
+                cent_diff = pcent - gcent.unsqueeze(1)  # (B, N_pred, 3)
+                loss_cent_per_b = cent_diff.abs().sum(dim=-1).mean(dim=1) * has_gt
+            else:
+                # Point-to-plane distance from predicted anchor to each valid GT plane
+                plane_dist = (
+                    (pcent.unsqueeze(2) - G_p.unsqueeze(1)) * G_n_norm.unsqueeze(1)
+                ).sum(dim=-1).abs()  # (B, N_pred, K_max)
+                plane_dist = plane_dist * valid_mask.unsqueeze(1)
+                loss_cent_per_b = (
+                    plane_dist.sum(dim=(1, 2)) / (float(N_pred) * k_counts)
+                ) * has_gt
+                if self.cent_reg_weight > 0.0:
+                    reg_per_b = pcent.abs().mean(dim=(1, 2)) * has_gt
+                    loss_cent_per_b = loss_cent_per_b + self.cent_reg_weight * reg_per_b
 
             # ============================================================
             # Eq (5): Reflection Symmetry Distance (L_RSD)

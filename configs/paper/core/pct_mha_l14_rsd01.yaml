@@ -21,7 +21,7 @@ trainer:
         monitor: val_loss
         patience: 50
         mode: min
-        min_delta: 1e-4
+        min_delta: 0.0001
     - class_path: lightning.pytorch.callbacks.ModelCheckpoint
       init_args:
         filename: best-{epoch:03d}-{val_loss:.5f}
@@ -37,12 +37,14 @@ model:
   encoder_type: "PCT_MHA"
   head_type: "dense"
   learning_rate: 0.0001
-  weight_decay: 1e-4
+  weight_decay: 0.0001
   amount_of_plane_normals_predicted: 32
   w_conf: 1.0
   w_vec: 1.0
   w_cent: 1.0
   w_rsd: 0.1
+  cent_mode: "plane"
+  cent_reg_weight: 0.05
   input_channels: 3
   hidden_dim: 256
   num_oa_layers: 14

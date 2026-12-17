@@ -45,6 +45,8 @@ class LightningSymmetryModel(lightning.LightningModule):
         w_vec: float = 1.0,
         w_cent: float = 1.0,
         w_rsd: float = 0.3,
+        cent_mode: str = "origin",
+        cent_reg_weight: float = 0.0,
         input_channels: int = 3,
         hidden_dim: int = 256,
         num_oa_layers: int = 14,
@@ -72,6 +74,19 @@ class LightningSymmetryModel(lightning.LightningModule):
         gpu_random_rotation: bool = False,
     ) -> None:
         super().__init__()
+        # Defensive float casts protect against PyYAML 1.1 parsing e.g. '1e-4' as str
+        learning_rate = float(learning_rate)
+        weight_decay = float(weight_decay)
+        w_conf = float(w_conf)
+        w_vec = float(w_vec)
+        w_cent = float(w_cent)
+        w_rsd = float(w_rsd)
+        cent_reg_weight = float(cent_reg_weight)
+        mha_attn_dropout = float(mha_attn_dropout)
+        mha_ffn_dropout = float(mha_ffn_dropout)
+        mha_residual_scale = float(mha_residual_scale)
+        pointnet_width_scale = float(pointnet_width_scale)
+        query_head_dropout = float(query_head_dropout)
         self.save_hyperparameters()
 
         self.net = DenseSymmetryNet(
@@ -106,6 +121,8 @@ class LightningSymmetryModel(lightning.LightningModule):
             w_cent=w_cent,
             w_rsd=w_rsd,
             conf_from_logits=use_conf_logits,
+            cent_mode=cent_mode,
+            cent_reg_weight=cent_reg_weight,
         )
 
         self.lr = learning_rate
@@ -143,7 +160,8 @@ class LightningSymmetryModel(lightning.LightningModule):
 
         optimizer = torch.optim.AdamW(self.parameters(), **opt_kwargs)
 
-        max_epochs = max(1, int(getattr(self.trainer, "max_epochs", 200) or 200))
+        trainer = getattr(self, "_trainer", None)
+        max_epochs = max(1, int(getattr(trainer, "max_epochs", 200) or 200))
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer,
             T_max=max_epochs,
