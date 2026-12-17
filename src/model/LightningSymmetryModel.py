@@ -129,10 +129,14 @@ class LightningSymmetryModel(lightning.LightningModule):
             and self.device.type == "cuda"
             and "fused" in inspect.signature(torch.optim.AdamW).parameters
         )
-        # Lightning + GradScaler (16-mixed) + gradient_clip_val is incompatible with fused=True
-        if use_fused and getattr(self, "_trainer", None) is not None:
-            scaler = getattr(getattr(self.trainer, "precision_plugin", None), "scaler", None)
-            if scaler is not None and self.trainer.gradient_clip_val:
+        # Lightning MixedPrecisionPlugin (16-mixed, bf16-mixed) + gradient_clip_val
+        # rejects AdamW(fused=True) in Lightning 2.1.x even when scaler is None.
+        if use_fused and getattr(self, "_trainer", None) is not None and self.trainer.gradient_clip_val:
+            precision_plugin = getattr(self.trainer, "precision_plugin", None)
+            scaler = getattr(precision_plugin, "scaler", None)
+            precision_str = str(getattr(self.trainer, "precision", "") or "")
+            plugin_name = type(precision_plugin).__name__ if precision_plugin is not None else ""
+            if scaler is not None or "16" in precision_str or "Mixed" in plugin_name:
                 use_fused = False
         if use_fused:
             opt_kwargs["fused"] = True

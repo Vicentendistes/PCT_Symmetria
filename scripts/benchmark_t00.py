@@ -146,6 +146,19 @@ def default_throughput_presets(with_compile: bool = False) -> list[Preset]:
             gpu_random_rotation=True,
             fused_optimizer=True,
         ),
+        Preset(
+            name="opt_fp16_b64_ram_gpurot",
+            precision="16-mixed",
+            batch_size=64,
+            accumulate_grad_batches=1,
+            mha_use_sdpa=True,
+            use_conf_logits=True,
+            n_workers=0,
+            pin_memory=True,
+            preload_ram=True,
+            gpu_random_rotation=True,
+            fused_optimizer=True,
+        ),
     ]
     if with_compile:
         presets.append(
@@ -176,7 +189,7 @@ def default_convergence_presets() -> list[Preset]:
             accumulate_grad_batches=1,
             mha_use_sdpa=True,
             use_conf_logits=True,
-            n_workers=4,
+            n_workers=0,
             pin_memory=True,
             preload_ram=True,
             gpu_random_rotation=True,
@@ -190,7 +203,7 @@ def default_convergence_presets() -> list[Preset]:
             accumulate_grad_batches=1,
             mha_use_sdpa=True,
             use_conf_logits=True,
-            n_workers=4,
+            n_workers=0,
             pin_memory=True,
             preload_ram=True,
             gpu_random_rotation=True,
@@ -204,7 +217,7 @@ def default_convergence_presets() -> list[Preset]:
             accumulate_grad_batches=1,
             mha_use_sdpa=True,
             use_conf_logits=True,
-            n_workers=4,
+            n_workers=0,
             pin_memory=True,
             preload_ram=True,
             gpu_random_rotation=True,
@@ -218,7 +231,7 @@ def default_convergence_presets() -> list[Preset]:
             accumulate_grad_batches=1,
             mha_use_sdpa=True,
             use_conf_logits=True,
-            n_workers=4,
+            n_workers=0,
             pin_memory=True,
             preload_ram=True,
             gpu_random_rotation=True,
@@ -258,8 +271,11 @@ class _GradScalerTrackerCallback(lightning.Callback):
 def _cleanup_cuda() -> None:
     gc.collect()
     if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-        torch.cuda.reset_peak_memory_stats()
+        try:
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats()
+        except RuntimeError:
+            pass
 
 
 def _build_model_and_dm(
@@ -332,6 +348,7 @@ def run_throughput_benchmark(
     dataset_path: str,
     presets: list[Preset],
     *,
+    output_dir: Path | None = None,
     warmup_batches: int = 12,
     measure_batches: int = 60,
     seed: int = 13,
@@ -425,6 +442,10 @@ def run_throughput_benchmark(
             _cleanup_cuda()
 
         results.append(row)
+        if output_dir is not None:
+            (output_dir / "throughput_results.json").write_text(
+                json.dumps(results, indent=2), encoding="utf-8"
+            )
     return results
 
 
@@ -508,6 +529,8 @@ def run_convergence_benchmark(
             del trainer, model, dm
             _cleanup_cuda()
 
+            # Evaluate every checkpoint with the exact same strict FP32 Judge (no TF32)
+            _apply_matmul_precision("highest")
             eval_res = evaluate_dense_checkpoint(
                 best_ckpt,
                 test_h5,
@@ -556,6 +579,9 @@ def run_convergence_benchmark(
             _cleanup_cuda()
 
         results.append(row)
+        (output_dir / "convergence_results.json").write_text(
+            json.dumps(results, indent=2), encoding="utf-8"
+        )
     return results
 
 
@@ -606,6 +632,7 @@ def main() -> None:
         tp_res = run_throughput_benchmark(
             args.throughput_dataset,
             presets,
+            output_dir=out_dir,
             warmup_batches=2 if args.smoke else args.warmup_batches,
             measure_batches=4 if args.smoke else args.measure_batches,
             seed=args.seed,

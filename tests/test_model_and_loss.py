@@ -312,9 +312,13 @@ def test_cuda_amp_fp16_keeps_head_outputs_and_loss_fp32() -> None:
     loss.backward()
 
 
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for Lightning 16-mixed test")
-def test_lightning_16_mixed_with_grad_clip_disables_fused_adamw_safely() -> None:
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for Lightning mixed-precision test")
+@pytest.mark.parametrize("precision", ["16-mixed", "bf16-mixed"])
+def test_lightning_mixed_precision_with_grad_clip_disables_fused_adamw_safely(precision: str) -> None:
     import lightning
+
+    if precision == "bf16-mixed" and not torch.cuda.is_bf16_supported():
+        pytest.skip("GPU does not support bf16")
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -334,7 +338,7 @@ def test_lightning_16_mixed_with_grad_clip_disables_fused_adamw_safely() -> None
         trainer = lightning.Trainer(
             accelerator="gpu",
             devices=[0],
-            precision="16-mixed",
+            precision=precision,
             max_epochs=1,
             limit_train_batches=1,
             limit_val_batches=0,
