@@ -937,6 +937,8 @@ def run_post_train_evaluations(
     cache_root: Path,
     data_root: Path,
     device: str = "auto",
+    postprocess: str = "auto",
+    cluster_rep: str = "mean",
 ) -> list[Path]:
     import torch
     from src.metrics.evaluate import parse_args as eval_parse_args, run_evaluation
@@ -967,6 +969,10 @@ def run_post_train_evaluations(
             device,
             "--amp",
             "none",
+            "--postprocess",
+            postprocess,
+            "--cluster-rep",
+            cluster_rep,
             "--quiet",
         ]
         eval_args = eval_parse_args(argv)
@@ -991,6 +997,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache-dir", type=Path, default=Path.home() / "paper_cache", help="Local HDF5 cache root")
     p.add_argument("--data-root", type=Path, default=Path("/data/vimunoz"), help="Read-only dataset source root")
     p.add_argument("--eval-datasets", default="", help="Comma-separated datasets to evaluate post-train")
+    p.add_argument(
+        "--eval-postprocess",
+        default="auto",
+        help="Postprocess mode for automatic post-train evaluation (default: auto -> dbscan for dense, none for global/query)",
+    )
+    p.add_argument(
+        "--eval-cluster-rep",
+        default="mean",
+        help="Cluster representative for post-train evaluation (default: mean per paper main table)",
+    )
     p.add_argument("--resume", default=None, help="'auto' or explicit checkpoint path")
     p.add_argument("--hub-primary", default="relela-03:~/paper_runs", help="Primary hub host:path")
     p.add_argument("--hub-secondary", default="relela-06:~/paper_runs_mirror", help="Secondary hub host:path")
@@ -1204,6 +1220,8 @@ def run_experiment(args: argparse.Namespace) -> int:
                 cache_root=args.cache_dir,
                 data_root=args.data_root,
                 device=eval_device,
+                postprocess=args.eval_postprocess,
+                cluster_rep=args.eval_cluster_rep,
             )
 
         # 8. Mark finished before hub push so the synced hub copy reflects state="finished"

@@ -229,6 +229,10 @@ def test_end_to_end_cpu_train_eval_hub_sync_and_resume(tmp_path: Path):
     summary_payload = json.loads(summary_local.read_text(encoding="utf-8"))
     assert "mAP_symmetria" in summary_payload["metrics"]["all"]
     assert "mAP_standard" in summary_payload["metrics"]["all"]
+    assert summary_payload["postprocess_params"]["mode"] == "dbscan"
+    assert summary_payload["postprocess_params"]["cluster_rep"] == "mean"
+    assert summary_payload["runtime"]["amp"] == "none"
+    assert summary_payload["runtime"]["tf32"] is False
 
     hub_run = hub_dir / "smoke_exp" / "seed_17"
     assert (hub_run / "checkpoints" / "best.ckpt").is_file()
