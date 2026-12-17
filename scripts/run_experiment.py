@@ -146,6 +146,7 @@ class RunMeta:
     num_params: int | None = None
     dataset_name: str = "unknown"
     resumed_from: str | None = None
+    init_from_checkpoint: str | None = None
     launched_by: str = "manual"
     start_utc: str = field(default_factory=utc_now_iso)
     end_utc: str | None = None
@@ -503,6 +504,20 @@ def resolve_resume_checkpoint(resume_arg: str | None, run_dir: Path) -> Path | N
     return best_path
 
 
+def load_weights_from_checkpoint(model: Any, ckpt_path: Path) -> Path:
+    """Load ONLY model weights (state_dict, strict=True) for fine-tuning with fresh optimizer/epoch=0."""
+    resolved = ckpt_path.expanduser()
+    if not resolved.is_file():
+        raise FileNotFoundError(f"No existe el checkpoint para --init-from-checkpoint: {resolved}")
+    import torch
+
+    payload = torch.load(resolved, map_location="cpu", weights_only=False)
+    if not isinstance(payload, dict) or "state_dict" not in payload:
+        raise RuntimeError(f"Checkpoint inválido (sin state_dict) en --init-from-checkpoint: {resolved}")
+    model.load_state_dict(payload["state_dict"], strict=True)
+    return resolved
+
+
 # ---------------------------------------------------------------------------
 # Hub failover sync & decoupled periodic backup
 # ---------------------------------------------------------------------------
@@ -698,6 +713,23 @@ def spawn_nonblocking_recovery_backup(
 # ---------------------------------------------------------------------------
 
 
+_SCI_FLOAT_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$")
+
+
+def _coerce_yaml_sci_float(value: Any) -> Any:
+    """Cast PyYAML 1.1 scientific-notation strings (e.g. '1e-4') to float safely."""
+    if isinstance(value, str):
+        stripped = value.strip()
+        if _SCI_FLOAT_RE.match(stripped):
+            try:
+                num = float(stripped)
+                if math.isfinite(num):
+                    return num
+            except ValueError:
+                pass
+    return value
+
+
 def _instantiate_from_spec(spec: Any) -> Any:
     if isinstance(spec, dict):
         if "class_path" in spec:
@@ -709,7 +741,7 @@ def _instantiate_from_spec(spec: Any) -> Any:
         return {k: _instantiate_from_spec(v) for k, v in spec.items()}
     if isinstance(spec, list):
         return [_instantiate_from_spec(item) for item in spec]
-    return spec
+    return _coerce_yaml_sci_float(spec)
 
 
 def resolve_training_config(
@@ -918,7 +950,7 @@ def _resolve_eval_h5(dataset_spec: str, *, cache_root: Path, data_root: Path) ->
     if p.is_file():
         return (p.parent.name or p.stem, p)
     local_dir, _ = prepare_local_dataset_cache(dataset_spec, cache_root=cache_root, data_root=data_root)
-    for fname in ("test.h5", "shapenet.h5"):
+    for fname in ("test.h5", "shapenet.h5", "scanobject.h5", "scanobject_bg.h5"):
         cand = local_dir / fname
         if cand.is_file():
             return (local_dir.name, cand)
@@ -973,6 +1005,8 @@ def run_post_train_evaluations(
             postprocess,
             "--cluster-rep",
             cluster_rep,
+            "--save-predictions",
+            "--save-per-shape",
             "--quiet",
         ]
         eval_args = eval_parse_args(argv)
@@ -1008,6 +1042,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Cluster representative for post-train evaluation (default: mean per paper main table)",
     )
     p.add_argument("--resume", default=None, help="'auto' or explicit checkpoint path")
+    p.add_argument(
+        "--init-from-checkpoint",
+        default=None,
+        help="Load model weights only (state_dict, strict=True) for fine-tuning; ignored if --resume finds a run checkpoint",
+    )
     p.add_argument("--hub-primary", default="relela-03:~/paper_runs", help="Primary hub host:path")
     p.add_argument("--hub-secondary", default="relela-06:~/paper_runs_mirror", help="Secondary hub host:path")
     p.add_argument("--launched-by", default="manual", choices=["bot", "manual", "agent"])
@@ -1122,9 +1161,16 @@ def run_experiment(args: argparse.Namespace) -> int:
         )
         atomic_write_yaml(run_dir / "config_resolved.yaml", resolved_cfg)
 
-        # 4. Resolve resume checkpoint (if requested)
+        # 4. Resolve resume checkpoint (if requested) or weights-only init checkpoint (for fine-tuning)
         resume_ckpt = resolve_resume_checkpoint(args.resume, run_dir)
+        init_ckpt: Path | None = None
+        if args.init_from_checkpoint and resume_ckpt is None:
+            cand_init = Path(args.init_from_checkpoint).expanduser()
+            if _read_checkpoint_step(cand_init) is None:
+                raise RuntimeError(f"Checkpoint inválido o ilegible para --init-from-checkpoint: {cand_init}")
+            init_ckpt = cand_init
         meta.resumed_from = str(resume_ckpt) if resume_ckpt is not None else None
+        meta.init_from_checkpoint = str(init_ckpt) if init_ckpt is not None else None
         atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
 
         if args.dry_run:
@@ -1147,6 +1193,8 @@ def run_experiment(args: argparse.Namespace) -> int:
         model_kwargs = _instantiate_from_spec(resolved_cfg.get("model") or {})
         data_kwargs = _instantiate_from_spec(resolved_cfg.get("data") or {})
         model = LightningSymmetryModel(**model_kwargs)
+        if init_ckpt is not None and resume_ckpt is None:
+            load_weights_from_checkpoint(model, init_ckpt)
         datamodule = SymDataModule(**data_kwargs)
 
         meta.num_params = sum(p.numel() for p in model.parameters())

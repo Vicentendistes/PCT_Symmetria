@@ -13,6 +13,8 @@ import torch
 import yaml
 
 from scripts.run_experiment import (
+    _instantiate_from_spec,
+    _resolve_eval_h5,
     build_parser,
     check_hard_blacklist,
     prepare_local_dataset_cache,
@@ -223,9 +225,11 @@ def test_end_to_end_cpu_train_eval_hub_sync_and_resume(tmp_path: Path):
         rows = list(csv.DictReader(fh))
     assert len(rows) == 1 and int(rows[0]["epoch"]) == 0
 
-    # Verify unified evaluator summary.json was generated AND synced to hub!
+    # Verify unified evaluator summary.json, predictions.npz & per_shape.csv were generated AND synced to hub!
     summary_local = run_dir / "eval" / "Tiny-Sym" / "summary.json"
     assert summary_local.is_file()
+    assert (run_dir / "eval" / "Tiny-Sym" / "predictions.npz").is_file()
+    assert (run_dir / "eval" / "Tiny-Sym" / "per_shape.csv").is_file()
     summary_payload = json.loads(summary_local.read_text(encoding="utf-8"))
     assert "mAP_symmetria" in summary_payload["metrics"]["all"]
     assert "mAP_standard" in summary_payload["metrics"]["all"]
@@ -237,6 +241,8 @@ def test_end_to_end_cpu_train_eval_hub_sync_and_resume(tmp_path: Path):
     hub_run = hub_dir / "smoke_exp" / "seed_17"
     assert (hub_run / "checkpoints" / "best.ckpt").is_file()
     assert (hub_run / "eval" / "Tiny-Sym" / "summary.json").is_file()
+    assert (hub_run / "eval" / "Tiny-Sym" / "predictions.npz").is_file()
+    assert (hub_run / "eval" / "Tiny-Sym" / "per_shape.csv").is_file()
     assert not (hub_run / "checkpoints" / "last.ckpt").exists()
     hub_status = json.loads((hub_run / "status.json").read_text(encoding="utf-8"))
     assert hub_status["state"] == "finished"
@@ -276,3 +282,189 @@ def test_end_to_end_cpu_train_eval_hub_sync_and_resume(tmp_path: Path):
     assert rc2 == 0
     meta2 = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
     assert meta2["resumed_from"] is not None and meta2["resumed_from"].endswith("best.ckpt")
+
+
+def test_instantiate_from_spec_coerces_pyyaml_scientific_strings():
+    from lightning.pytorch.callbacks import EarlyStopping
+
+    # PyYAML 1.1 parses unquoted '1e-4' (no decimal point) as str
+    spec = {
+        "class_path": "lightning.pytorch.callbacks.EarlyStopping",
+        "init_args": {
+            "monitor": "val_loss",
+            "min_delta": "1e-4",
+            "patience": 10,
+            "mode": "min",
+        },
+    }
+    cb = _instantiate_from_spec(spec)
+    assert isinstance(cb, EarlyStopping)
+    # Lightning negates min_delta when mode='min'; reaching here proves '1e-4' was cast to float
+    assert isinstance(cb.min_delta, float) and abs(cb.min_delta) == pytest.approx(1e-4)
+
+    nested = _instantiate_from_spec(
+        {
+            "learning_rate": "3e-4",
+            "weight_decay": "1e-5",
+            "neg_sci": "-2.5E+2",
+            "exp_id": "E20",
+            "precision": "16-mixed",
+            "plain_str": "val_loss",
+        }
+    )
+    assert nested["learning_rate"] == pytest.approx(3e-4)
+    assert nested["weight_decay"] == pytest.approx(1e-5)
+    assert nested["neg_sci"] == pytest.approx(-250.0)
+    assert nested["exp_id"] == "E20"
+    assert nested["precision"] == "16-mixed"
+    assert nested["plain_str"] == "val_loss"
+
+
+def test_resolve_eval_h5_supports_scanobject_variants(tmp_path: Path):
+    data_root = tmp_path / "data"
+    cache_root = tmp_path / "cache"
+
+    for dir_name, h5_name in [
+        ("ScanObject-Clean", "scanobject.h5"),
+        ("ScanObject-BG", "scanobject_bg.h5"),
+        ("ShapeNet-850", "shapenet.h5"),
+    ]:
+        d = data_root / dir_name
+        d.mkdir(parents=True)
+        (d / h5_name).write_bytes(b"dummy-h5-bytes")
+        ds_name, resolved = _resolve_eval_h5(dir_name, cache_root=cache_root, data_root=data_root)
+        assert ds_name == dir_name
+        assert resolved.name == h5_name
+
+
+def test_init_from_checkpoint_loads_weights_only_and_yields_to_resume(tmp_path: Path):
+    ds_dir = _create_tiny_h5_dataset(tmp_path / "data_src" / "Tiny-Sym")
+    base_cfg_path = _write_tiny_config(tmp_path / "base.yaml", ds_dir)
+    base_run_dir = tmp_path / "runs" / "base_exp" / "seed_13"
+    ft_run_dir = tmp_path / "runs" / "ft_exp" / "seed_13"
+
+    parser = build_parser()
+    # 1. Train base run for 2 epochs so its checkpoint has epoch > 0 and LR=1e-3
+    base_args = parser.parse_args(
+        [
+            "--exp-id",
+            "base_exp",
+            "--seed",
+            "13",
+            "--config",
+            str(base_cfg_path),
+            "--gpu",
+            "-1",
+            "--accelerator",
+            "cpu",
+            "--dataset",
+            "Tiny-Sym",
+            "--data-root",
+            str(tmp_path / "data_src"),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--run-dir",
+            str(base_run_dir),
+            "--min-free-gb",
+            "0.01",
+            "--max-epochs",
+            "2",
+            "--skip-eval",
+            "--skip-hub-sync",
+        ]
+    )
+    assert run_experiment(base_args) == 0
+    base_ckpt = base_run_dir / "checkpoints" / "best.ckpt"
+    assert base_ckpt.is_file()
+
+    # 2. Fine-tuning YAML with fresh LR=5e-5 (as PyYAML string '5e-5'!) & max_epochs=1
+    ft_cfg = yaml.safe_load(base_cfg_path.read_text(encoding="utf-8"))
+    ft_cfg["model"]["learning_rate"] = "5e-5"
+    ft_cfg["trainer"]["max_epochs"] = 1
+    ft_cfg_path = tmp_path / "ft.yaml"
+    ft_cfg_path.write_text(yaml.safe_dump(ft_cfg, sort_keys=False), encoding="utf-8")
+
+    ft_args = parser.parse_args(
+        [
+            "--exp-id",
+            "ft_exp",
+            "--seed",
+            "13",
+            "--config",
+            str(ft_cfg_path),
+            "--gpu",
+            "-1",
+            "--accelerator",
+            "cpu",
+            "--dataset",
+            "Tiny-Sym",
+            "--data-root",
+            str(tmp_path / "data_src"),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--run-dir",
+            str(ft_run_dir),
+            "--resume",
+            "auto",
+            "--init-from-checkpoint",
+            str(base_ckpt),
+            "--min-free-gb",
+            "0.01",
+            "--max-epochs",
+            "1",
+            "--skip-eval",
+            "--skip-hub-sync",
+        ]
+    )
+    assert run_experiment(ft_args) == 0
+
+    # Verify fine-tune started fresh at epoch 0 with fresh LR=5e-5 and recorded init_from_checkpoint
+    ft_meta = json.loads((ft_run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    assert ft_meta["init_from_checkpoint"] == str(base_ckpt)
+    assert ft_meta["resumed_from"] is None
+    with (ft_run_dir / "metrics.csv").open("r", encoding="utf-8") as fh:
+        ft_rows = list(csv.DictReader(fh))
+    assert len(ft_rows) == 1
+    assert int(ft_rows[0]["epoch"]) == 0
+    ft_ckpt_payload = torch.load(ft_run_dir / "checkpoints" / "best.ckpt", map_location="cpu", weights_only=False)
+    assert ft_ckpt_payload["hyper_parameters"]["learning_rate"] == pytest.approx(5e-5)
+    assert ft_ckpt_payload["epoch"] == 0  # fresh epoch 0 from fine-tuning (not base's epoch 1/2!)
+
+    # 3. Re-running with BOTH --resume auto AND --init-from-checkpoint once ft_run_dir has a checkpoint:
+    #    --resume auto MUST take precedence over --init-from-checkpoint!
+    ft_resume_args = parser.parse_args(
+        [
+            "--exp-id",
+            "ft_exp",
+            "--seed",
+            "13",
+            "--config",
+            str(ft_cfg_path),
+            "--gpu",
+            "-1",
+            "--accelerator",
+            "cpu",
+            "--dataset",
+            "Tiny-Sym",
+            "--data-root",
+            str(tmp_path / "data_src"),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--run-dir",
+            str(ft_run_dir),
+            "--resume",
+            "auto",
+            "--init-from-checkpoint",
+            str(base_ckpt),
+            "--min-free-gb",
+            "0.01",
+            "--max-epochs",
+            "2",
+            "--skip-eval",
+            "--skip-hub-sync",
+        ]
+    )
+    assert run_experiment(ft_resume_args) == 0
+    ft_meta2 = json.loads((ft_run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    assert ft_meta2["resumed_from"] is not None and str(ft_run_dir) in ft_meta2["resumed_from"]
+    assert ft_meta2["init_from_checkpoint"] is None
