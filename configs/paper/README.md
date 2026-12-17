@@ -10,17 +10,23 @@ All thesis-era configs (`E01..E21`, `O01..O06`, `legacy` attention, `*_old.yaml`
   * `pct_mha_l14_rsd01.yaml` — Core ablation (`T1-2`, ex-`E16`: `w_rsd=0.1`).
   * `pct_mha_l14_no_rsd.yaml` — Core ablation (`T1-2`, ex-`E19`: `w_rsd=0.0`).
   * `pct_mha_l6_rsd01.yaml` — Core ablation (`T1-2`, ex-`E14`: 6 layers, `w_rsd=0.1`).
-  * `pointnet_dense.yaml` — Core ablation (`T1-2`, PointNet dense baseline under identical protocol).
-  * `pointnet_global_fair.yaml` — Fair PointNet global control (`T1-3`: identical PointNet backbone, `SymPointLoss`, AdamW/Cosine, SO(3) rotation, 200 epochs).
+  * `pointnet_dense.yaml` — Core ablation (`T1-2`, PointNet dense baseline under identical protocol; uses `w_rsd=0.3` to match `E20`, see Protocol Clarifications below).
+  * `pointnet_global_fair.yaml` — Fair PointNet global control (`T1-3`, **new module added in the `paper` refactor**, not inherited from thesis: identical PointNet backbone, `GlobalPlaneHead`, `SymPointLoss`, AdamW/Cosine, SO(3) rotation, 200 epochs).
 * **`ablations/` (Tier 2 — Architecture, attention, heads, SO(3)):**
   * `pct_mha_l14_rsd03_no_rot.yaml` — Controlled SO(3) ablation (`T2-1`, ex-`E21` with matched patience `50`).
   * `pct_mha_l6_no_ffn.yaml` — MHOA without FFN (`T2-2`, `mha_ffn_ratio: 0`).
   * `pct_mha_l14_pct_attn.yaml` — PCT-like column-renormalized attention (`ex-E17`, `mha_attention_mode: "pct"`).
-  * `pct_mha_l14_global_head.yaml` — PCT-MHA L14 with global prediction head (`T2-6`).
-  * `pct_mha_l14_query_head.yaml` — PCT-MHA L14 with cross-attention query head without DBSCAN (`T2-6`).
-  * `pointnet_dense_param_matched.yaml` — Parameter-matched PointNetDense (~10.4M params, `T2-4`).
+  * `pct_mha_l14_global_head.yaml` — PCT-MHA L14 with `GlobalPlaneHead` (`T2-6`, **new module in `paper`**).
+  * `pct_mha_l14_query_head.yaml` — PCT-MHA L14 with `QueryAttentionPlaneHead` without DBSCAN (`T2-6`, **new module in `paper`**).
+  * `pointnet_dense_param_matched.yaml` — Parameter-matched PointNetDense (~10.5M params, `T2-4`).
 * **`baselines/` (Historical reproduction via `main_pointnet.py`):**
-  * `pointnet_global_santelices_hard100k.yaml` — Original Santelices baseline protocol (`batch_format: "legacy"`).
+  * `pointnet_global_santelices_hard100k.yaml` — Original Santelices baseline protocol (`batch_format: "legacy"`, `32-true` kept intentionally for historical reproduction).
+
+## Protocol Clarifications (Thesis vs `paper` Branch)
+* **New modular heads (not thesis legacy):** In the approved thesis (`tesis-aprobada-v1`), only the dense head (for PCT variants and `PointNetDense`) plus the historical Santelices 32-MLP global baseline (`PN-G`) were trained. `GlobalPlaneHead`, `QueryAttentionPlaneHead`, and `configs/paper/core/pointnet_global_fair.yaml` were newly introduced in the `paper` refactor to cleanly enable `T1-3` and `T2-6`.
+* **`pointnet_dense.yaml` (`w_rsd=0.3` vs historical `0.1`):** `w_rsd` was our own design choice (not specified by Santelices). The historical thesis checkpoint `PN-D` was trained with `w_rsd=0.1`, whereas `configs/paper/core/pointnet_dense.yaml` sets `w_rsd=0.3` to match `E20` (`pct_mha_l14_rsd03.yaml`) so that architectural comparisons use the exact same loss weights (comparing `0.1` vs `0.3` on `PointNetDense` remains optional if needed).
+* **Pre-run LR sweep for `pointnet_global_fair` (`T1-3`):** `pointnet_global_fair.yaml` currently sets `learning_rate: 3e-4` (vs `1e-4` in `pointnet_dense.yaml`). Once GPU usage is explicitly authorized by the user, run a short LR sweep (`1e-4`, `3e-4`, `1e-3` for ~30–50 epochs) before launching the full 200-epoch `T1-3` training.
+* **Seed-13 protocol homogeneity:** Historical thesis seed `13` checkpoints used `32-true`, `B=16 × acc=4`, and rotated validation, whereas the `paper` protocol uses `16-mixed`, `B=64 × acc=1`, and deterministic unrotated validation (`IdentityTransform`). For clean `mean ± std` reporting on core models, prefer running 3 homogeneous seeds (`13, 17, 29`) under the `paper` protocol (or explicitly document any mixed-protocol comparison).
 
 ## Notes on Defaults (`T0-0` Verified Preset)
 * **Validated training preset (`T0-0` closed on RELELA RTX 3090 + RTX A6000):**
