@@ -459,6 +459,7 @@ def evaluate_dense_checkpoint(
                         # Filter high-confidence candidates on GPU before host transfer
                         t_flt = time.perf_counter()
                         m_slots = int(pred_n.shape[2])
+                        need_slots = post_config.mode == "slot_agg_nms"
                         for local_b, orig_b in enumerate(indices):
                             c_flat = pred_c[local_b].reshape(-1)
                             valid_idx = torch.nonzero(
@@ -471,6 +472,11 @@ def evaluate_dense_checkpoint(
                                 v_norm = np.empty((0, 3), dtype=np.float32)
                                 v_conf = np.empty((0,), dtype=np.float32)
                                 v_cent = np.empty((0, 3), dtype=np.float32)
+                                v_slots = (
+                                    np.empty((0,), dtype=np.int32)
+                                    if need_slots
+                                    else None
+                                )
                             else:
                                 n_flat = pred_n[local_b].reshape(-1, 3)
                                 point_idx = torch.div(
@@ -494,6 +500,14 @@ def evaluate_dense_checkpoint(
                                     .cpu()
                                     .numpy()
                                 )
+                                v_slots = (
+                                    torch.remainder(valid_idx, m_slots)
+                                    .to(torch.int32)
+                                    .cpu()
+                                    .numpy()
+                                    if need_slots
+                                    else None
+                                )
 
                             batch_payloads[orig_b] = (
                                 batch_ids[orig_b],
@@ -507,6 +521,7 @@ def evaluate_dense_checkpoint(
                                 post_kwargs,
                                 eval_kwargs,
                                 save_predictions,
+                                v_slots,
                             )
                         gpu_filter_transfer_s += time.perf_counter() - t_flt
 

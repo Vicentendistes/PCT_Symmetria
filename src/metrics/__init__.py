@@ -13,6 +13,7 @@ from src.metrics.postprocess import (
     PostprocessConfig,
     consolidate_candidates_dbscan,
     consolidate_candidates_none,
+    consolidate_candidates_slot_agg_nms,
 )
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "compute_bbox_diagonal",
     "consolidate_candidates_dbscan",
     "consolidate_candidates_none",
+    "consolidate_candidates_slot_agg_nms",
     "evaluate_shape",
     "parse_shape_metadata",
 ]

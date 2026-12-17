@@ -34,6 +34,7 @@ from src.metrics.evaluate import main as evaluate_cli_main
 from src.metrics.postprocess import (
     PostprocessConfig,
     consolidate_candidates_dbscan,
+    consolidate_candidates_slot_agg_nms,
     init_cpu_worker,
     process_dense_chunk_task,
     process_dense_shape_task,
@@ -936,3 +937,232 @@ def test_auto_postprocess_selects_none_for_global_and_query_heads(work_dir: Path
         assert rc == 0
         summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
         assert summary["postprocess_params"]["mode"] == expected_pp
+
+
+# ---------------------------------------------------------------------------
+# 10. slot_agg_nms fast post-processing tests
+# ---------------------------------------------------------------------------
+
+
+def test_slot_agg_nms_antipodal_min_votes_nms_and_safety() -> None:
+    """slot_agg_nms aligns antipodal votes, enforces min_votes, deduplicates via NMS, and filters NaN/zero."""
+    rng = np.random.default_rng(77)
+
+    # Slot 0: 20 votes around +X / -X with peak conf 0.99
+    s0_n = np.tile([1.0, 0.0, 0.0], (20, 1)) + rng.normal(scale=0.003, size=(20, 3))
+    s0_n[:10] *= -1.0
+    s0_n /= np.linalg.norm(s0_n, axis=1, keepdims=True)
+    s0_c = np.full(20, 0.95, dtype=np.float32)
+    s0_c[0] = 0.99
+    s0_p = np.zeros((20, 3), dtype=np.float32)
+    s0_s = np.full(20, 0, dtype=np.int32)
+
+    # Slot 1: 20 votes duplicating -X (antipodal duplicate of Slot 0) with lower peak conf 0.94
+    s1_n = np.tile([-1.0, 0.0, 0.0], (20, 1)) + rng.normal(scale=0.003, size=(20, 3))
+    s1_n /= np.linalg.norm(s1_n, axis=1, keepdims=True)
+    s1_c = np.full(20, 0.94, dtype=np.float32)
+    s1_p = np.zeros((20, 3), dtype=np.float32)
+    s1_s = np.full(20, 1, dtype=np.int32)
+
+    # Slot 2: 15 votes around +Y with peak conf 0.97 -> distinct plane, should survive
+    s2_n = np.tile([0.0, 1.0, 0.0], (15, 1)) + rng.normal(scale=0.003, size=(15, 3))
+    s2_n /= np.linalg.norm(s2_n, axis=1, keepdims=True)
+    s2_c = np.full(15, 0.97, dtype=np.float32)
+    s2_p = np.zeros((15, 3), dtype=np.float32)
+    s2_s = np.full(15, 2, dtype=np.int32)
+
+    # Slot 3: only 5 votes around +Z (< min_votes=10) -> must be dropped
+    s3_n = np.tile([0.0, 0.0, 1.0], (5, 1))
+    s3_c = np.full(5, 0.98, dtype=np.float32)
+    s3_p = np.zeros((5, 3), dtype=np.float32)
+    s3_s = np.full(5, 3, dtype=np.int32)
+
+    # Slot 4: 12 corrupted rows (zeros / NaN) -> must be dropped without warnings
+    s4_n = np.zeros((12, 3), dtype=np.float32)
+    s4_n[0, 0] = np.nan
+    s4_c = np.full(12, 0.99, dtype=np.float32)
+    s4_p = np.zeros((12, 3), dtype=np.float32)
+    s4_s = np.full(12, 4, dtype=np.int32)
+
+    normals = np.vstack([s0_n, s1_n, s2_n, s3_n, s4_n]).astype(np.float32)
+    confs = np.concatenate([s0_c, s1_c, s2_c, s3_c, s4_c]).astype(np.float32)
+    centers = np.vstack([s0_p, s1_p, s2_p, s3_p, s4_p]).astype(np.float32)
+    slots = np.concatenate([s0_s, s1_s, s2_s, s3_s, s4_s]).astype(np.int32)
+
+    for rep in ("mean", "max_conf", "medoid"):
+        out = consolidate_candidates_slot_agg_nms(
+            normals,
+            confs,
+            centers,
+            slots,
+            min_votes=10,
+            nms_eps=0.015,
+            cluster_rep=rep,
+        )
+        assert out.shape == (2, 7)
+        if rep in ("mean", "max_conf"):
+            # Slot 0 has peak conf 0.99 (X-axis), Slot 2 has 0.97 (Y-axis)
+            assert abs(out[0, 0]) > 0.999
+            assert abs(out[1, 1]) > 0.999
+            assert math.isclose(float(out[0, 6]), 0.99, abs_tol=1e-5)
+            assert math.isclose(float(out[1, 6]), 0.97, abs_tol=1e-5)
+        else:
+            # In medoid mode, Slot 2 (all 0.97, Y-axis) outranks Slot 0's medoid (0.95, X-axis)
+            assert abs(out[0, 1]) > 0.999
+            assert abs(out[1, 0]) > 0.999
+
+
+def test_slot_agg_nms_parallel_parity_and_cli(work_dir: Path) -> None:
+    """Verify sequential==parallel parity, missing-slots error, and CLI end-to-end for slot_agg_nms."""
+    from src.model.LightningSymmetryModel import LightningSymmetryModel
+
+    rng = np.random.default_rng(101)
+    pts = _unit_cube_points()
+    gt = np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+    post_kwargs = PostprocessConfig(mode="slot_agg_nms", cluster_rep="mean").to_dict()
+    eval_kwargs = {
+        "angle_threshold_deg": 1.0,
+        "epsilon_rate": 0.01,
+        "eval_conf_threshold": 0.9,
+        "matching_mode": "closest",
+    }
+
+    # Missing slots in 11-tuple must raise ValueError
+    with pytest.raises(ValueError, match="valid_slots"):
+        process_dense_shape_task(
+            (
+                "0000-citrus-clean",
+                "citrus",
+                "clean",
+                pts,
+                gt,
+                np.ones((15, 3), dtype=np.float32),
+                np.full(15, 0.95, dtype=np.float32),
+                np.zeros((15, 3), dtype=np.float32),
+                post_kwargs,
+                eval_kwargs,
+                True,
+            )
+        )
+
+    payloads = []
+    for i in range(8):
+        n = np.tile([1.0, 0.0, 0.0], (20, 1)) + rng.normal(scale=0.003, size=(20, 3))
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        c = rng.uniform(0.91, 0.99, size=(20,)).astype(np.float32)
+        p = np.zeros((20, 3), dtype=np.float32)
+        sl = np.zeros((20,), dtype=np.int32)
+        payloads.append(
+            (
+                f"{i:04d}-citrus-clean",
+                "citrus",
+                "clean",
+                pts,
+                gt,
+                n.astype(np.float32),
+                c,
+                p,
+                post_kwargs,
+                eval_kwargs,
+                True,
+                sl,
+            )
+        )
+
+    seq_out = [process_dense_shape_task(p) for p in payloads]
+    with ProcessPoolExecutor(max_workers=2, initializer=init_cpu_worker) as pool:
+        futs = [
+            pool.submit(process_dense_chunk_task, payloads[i : i + 4])
+            for i in range(0, len(payloads), 4)
+        ]
+        par_out = [item for fut in futs for item in fut.result()]
+
+    for (r_s, p_s, *_), (r_p, p_p, *_) in zip(seq_out, par_out):
+        assert r_s == r_p
+        assert np.array_equal(p_s, p_p)
+
+    # CLI end-to-end with --postprocess slot_agg_nms (auto cluster_rep -> mean)
+    h5_path = work_dir / "slot_cli.h5"
+    with h5py.File(h5_path, "w") as f:
+        for i in range(4):
+            g = f.create_group(f"{i:04d}-citrus-clean")
+            g.create_dataset(
+                "points", data=rng.uniform(-1.0, 1.0, size=(64, 3)).astype(np.float32)
+            )
+            g.create_dataset(
+                "planar_symmetries",
+                data=np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]], dtype=np.float32),
+            )
+
+    model = LightningSymmetryModel(
+        encoder_type="PointNetDense",
+        head_type="dense",
+        amount_of_plane_normals_predicted=4,
+        hidden_dim=32,
+        num_oa_layers=2,
+    )
+    ckpt_path = work_dir / "dense_slot.ckpt"
+    torch.save(
+        {
+            "state_dict": model.state_dict(),
+            "hyper_parameters": dict(model.hparams),
+            "pytorch-lightning_version": "2.0.0",
+        },
+        ckpt_path,
+    )
+
+    out_auto = work_dir / "out_slot_auto"
+    rc = evaluate_cli_main(
+        [
+            "--checkpoint",
+            str(ckpt_path),
+            "--dataset",
+            str(h5_path),
+            "--output-dir",
+            str(out_auto),
+            "--device",
+            "cpu",
+            "--batch-size",
+            "2",
+            "--workers",
+            "0",
+            "--postprocess",
+            "slot_agg_nms",
+            "--post-conf-threshold",
+            "0.0",
+            "--quiet",
+        ]
+    )
+    assert rc == 0
+    s_auto = json.loads((out_auto / "summary.json").read_text(encoding="utf-8"))
+    assert s_auto["postprocess_params"]["mode"] == "slot_agg_nms"
+    assert s_auto["postprocess_params"]["cluster_rep"] == "mean"
+
+    out_explicit = work_dir / "out_slot_maxconf"
+    rc2 = evaluate_cli_main(
+        [
+            "--checkpoint",
+            str(ckpt_path),
+            "--dataset",
+            str(h5_path),
+            "--output-dir",
+            str(out_explicit),
+            "--device",
+            "cpu",
+            "--batch-size",
+            "2",
+            "--workers",
+            "0",
+            "--postprocess",
+            "slot_agg_nms",
+            "--cluster-rep",
+            "max_conf",
+            "--post-conf-threshold",
+            "0.0",
+            "--quiet",
+        ]
+    )
+    assert rc2 == 0
+    s_exp = json.loads((out_explicit / "summary.json").read_text(encoding="utf-8"))
+    assert s_exp["postprocess_params"]["mode"] == "slot_agg_nms"
+    assert s_exp["postprocess_params"]["cluster_rep"] == "max_conf"

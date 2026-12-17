@@ -531,19 +531,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--dbscan-eps",
         type=float,
         default=0.015,
-        help="Cosine distance eps for DBSCAN (default: 0.015).",
+        help="Cosine distance eps for DBSCAN or cosine NMS in slot_agg_nms (default: 0.015).",
     )
     parser.add_argument(
         "--dbscan-min-samples",
         type=int,
         default=10,
-        help="DBSCAN min_samples (default: 10).",
+        help="DBSCAN min_samples or min votes per slot in slot_agg_nms (default: 10).",
     )
     parser.add_argument(
         "--cluster-rep",
-        default="max_conf",
-        choices=VALID_CLUSTER_REPS,
-        help="Cluster representative selection in DBSCAN (default: max_conf).",
+        default="auto",
+        choices=("auto", *VALID_CLUSTER_REPS),
+        help=(
+            "Representative selection per cluster/slot "
+            "(default: auto -> 'max_conf' for dbscan, 'mean' for slot_agg_nms)."
+        ),
     )
     parser.add_argument(
         "--dbscan-backend",
@@ -647,12 +650,17 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
         resolved_postprocess = args.postprocess
         if resolved_postprocess == "auto":
             resolved_postprocess = "dbscan" if detected_head_type == "dense" else "none"
+        resolved_cluster_rep = args.cluster_rep
+        if resolved_cluster_rep == "auto":
+            resolved_cluster_rep = (
+                "mean" if resolved_postprocess == "slot_agg_nms" else "max_conf"
+            )
         post_config = PostprocessConfig(
             mode=resolved_postprocess,
             conf_threshold=args.post_conf_threshold,
             dbscan_eps=args.dbscan_eps,
             dbscan_min_samples=args.dbscan_min_samples,
-            cluster_rep=args.cluster_rep,
+            cluster_rep=resolved_cluster_rep,
             dbscan_backend=args.dbscan_backend,
             normalize_normals_before_dbscan=args.normalize_before_dbscan,
         )
