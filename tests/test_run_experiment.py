@@ -145,6 +145,23 @@ def test_local_dataset_cache_creates_ready_marker_and_reuses(tmp_path: Path):
     assert cached_dir2 == cached_dir and used_cache2 is True
 
 
+def test_warm_cache_never_requests_exclusive_lock(tmp_path: Path, monkeypatch):
+    """A 2nd run on the same node must not block on LOCK_EX while a sibling holds the shared read lock."""
+    import scripts.run_experiment as rx
+
+    src_root = tmp_path / "fake_nfs"
+    _create_tiny_h5_dataset(src_root / "Tiny-Sym")
+    cache_root = tmp_path / "cache"
+    prepare_local_dataset_cache("Tiny-Sym", cache_root=cache_root, data_root=src_root)  # warm the cache
+
+    def _no_lock(*_a, **_k):
+        raise AssertionError("exclusive lock requested although the cache is already ready")
+
+    monkeypatch.setattr(rx, "_acquire_file_lock", _no_lock)
+    cached_dir, used_cache = prepare_local_dataset_cache("Tiny-Sym", cache_root=cache_root, data_root=src_root)
+    assert used_cache is True and (cached_dir / ".ready").is_file()
+
+
 def test_resume_selector_skips_corrupt_and_picks_highest_step(tmp_path: Path):
     run_dir = tmp_path / "run"
     ckpt_dir = run_dir / "checkpoints"

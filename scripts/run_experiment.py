@@ -382,6 +382,12 @@ def prepare_local_dataset_cache(
 
     expected_sizes = _expected_h5_files(src_dir) if src_dir.is_dir() else None
 
+    # Fast path WITHOUT the exclusive lock: sibling runs on the same node hold a shared lock on this cache for
+    # their whole lifetime, so a blocking LOCK_EX here would deadlock a second run behind a healthy first one.
+    # `.ready` is written last (atomically) under the exclusive lock, so a ready cache is complete.
+    if _is_cache_ready(dst_dir, expected_sizes=expected_sizes):
+        return (dst_dir, True)
+
     lock_h = _acquire_file_lock(lock_file, exclusive=True)
     try:
         if _is_cache_ready(dst_dir, expected_sizes=expected_sizes):
