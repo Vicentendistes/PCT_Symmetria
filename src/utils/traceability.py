@@ -108,6 +108,39 @@ def _as_float(value: Any) -> float | None:
         return None
 
 
+# Hyper-parameters that define the training protocol of an init checkpoint. Thesis checkpoints
+# predate ``cent_mode``/``head_type``: absent keys mean the LightningSymmetryModel defaults.
+_PROTOCOL_HPARAMS = ("encoder_type", "num_oa_layers", "w_rsd", "use_conf_logits", "head_type", "cent_mode")
+_PROTOCOL_DEFAULTS = {"head_type": "dense", "cent_mode": "origin"}
+
+
+def _describe_protocol(hparams: dict[str, Any], ckpt_path: Path) -> str | None:
+    """Best-effort protocol string from hyper-parameters (+ precision from a sibling config)."""
+    if not hparams:
+        return None
+    bits = [f"{k}={hparams[k]}" for k in _PROTOCOL_HPARAMS if k in hparams]
+    bits += [
+        f"{k}={v} (default; absent in ckpt)"
+        for k, v in _PROTOCOL_DEFAULTS.items()
+        if k not in hparams
+    ]
+    resolved = ckpt_path.resolve()
+    if resolved.parent.name == "checkpoints":
+        cfg = resolved.parent.parent / "config_resolved.yaml"
+        if cfg.is_file():
+            try:
+                import yaml
+
+                precision = ((yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}).get("trainer") or {}).get(
+                    "precision"
+                )
+                if precision:
+                    bits.append(f"precision={precision}")
+            except Exception:
+                pass
+    return "; ".join(bits)
+
+
 def inspect_init_checkpoint(
     ckpt_path: str | Path,
     *,
@@ -152,12 +185,7 @@ def inspect_init_checkpoint(
             source_run = str(path.resolve())
 
     if source_protocol is None:
-        bits = [
-            f"{k}={hparams[k]}"
-            for k in ("cent_mode", "conf_from_logits", "head_type")
-            if k in hparams
-        ]
-        source_protocol = "; ".join(bits) if bits else None
+        source_protocol = _describe_protocol(hparams, path)
 
     epoch = payload.get("epoch")
     step = payload.get("global_step")

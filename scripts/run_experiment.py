@@ -1191,7 +1191,9 @@ def run_experiment(args: argparse.Namespace) -> int:
             cached_dataset_name = dataset_cache_key(args.dataset)
         else:
             cached_dataset_name = local_dataset_dir.name
-        meta.dataset_name = cached_dataset_name
+        # Always disambiguated (``ShapeNet_Symmetry_850-folds/fold_0``), also for local folders
+        # that bypass the cache (the fine-tuning folds are passed as local paths).
+        meta.dataset_name = dataset_cache_key(args.dataset)
         if used_cache:
             # Hold shared lock while reading cache so sibling runs don't delete it
             cache_read_lock = _acquire_file_lock(

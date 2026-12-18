@@ -862,3 +862,51 @@ def test_lightning_step_passes_shape_ids_and_scaler_scale_to_the_loss():
     assert "['0002-citrus-clean']" in msg
     assert "grad_scaler_scale=65536.0" in msg
     assert "step_tag=train" in msg
+
+
+# ---------------------------------------------------------------------------
+# Review fixes (Carril 6): thesis-style init checkpoints and local fold folders
+# ---------------------------------------------------------------------------
+
+
+def test_inspect_init_checkpoint_protocol_for_thesis_style_hparams(tmp_path):
+    """Thesis checkpoints lack cent_mode/head_type: the protocol must still be described."""
+    run_dir = tmp_path / "runs" / "thesis" / "version_1"
+    ckpt_dir = run_dir / "checkpoints"
+    ckpt_dir.mkdir(parents=True)
+    ckpt = _save_tiny_dense_ckpt(ckpt_dir / "best.ckpt")
+    raw = torch.load(ckpt, map_location="cpu", weights_only=False)
+    hp = dict(raw["hyper_parameters"])
+    for key in ("cent_mode", "head_type"):
+        hp.pop(key, None)
+    hp["use_conf_logits"] = False
+    raw["hyper_parameters"] = hp
+    torch.save(raw, ckpt)
+
+    protocol = inspect_init_checkpoint(ckpt)["init_checkpoint_source_protocol"]
+    assert protocol is not None
+    assert "use_conf_logits=False" in protocol
+    assert "cent_mode=origin (default; absent in ckpt)" in protocol
+    assert "head_type=dense (default; absent in ckpt)" in protocol
+    assert "conf_from_logits" not in protocol
+
+    # A paper run directory also exposes its precision through config_resolved.yaml
+    (run_dir / "config_resolved.yaml").write_text(
+        yaml.safe_dump({"trainer": {"precision": "16-mixed"}}), encoding="utf-8"
+    )
+    assert "precision=16-mixed" in inspect_init_checkpoint(ckpt)["init_checkpoint_source_protocol"]
+
+
+def test_run_meta_dataset_name_disambiguates_local_fold_folders(tmp_path):
+    """Local fold folders bypass the cache but run_meta must still say which dataset."""
+    fold_dir = _tiny_train_dataset(tmp_path / "local" / "ShapeNet_Symmetry_850-folds" / "fold_1")
+    cfg = _write_tiny_config(tmp_path / "tiny.yaml", fold_dir)
+    run_dir = tmp_path / "runs" / "fold"
+    args = build_parser().parse_args(
+        ["--exp-id", "fold", "--seed", "13", "--config", str(cfg), "--gpu", "-1", "--accelerator", "cpu",
+         "--dataset", str(fold_dir), "--data-root", str(tmp_path / "data_src"), "--cache-dir", str(tmp_path / "cache"),
+         "--run-dir", str(run_dir), "--min-free-gb", "0.01", "--skip-hub-sync", "--dry-run"]
+    )
+    assert run_experiment(args) == 0
+    meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    assert meta["dataset_name"] == "ShapeNet_Symmetry_850-folds/fold_1"
