@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Sequence
 
 import numpy as np
@@ -50,6 +50,8 @@ class ShapeEvalRecord:
     tp_dist_errors: tuple[float, ...]
     tp_dist_errors_rel: tuple[float, ...]
     pr_11pt: tuple[float, ...]  # 11 interpolated precision values at recalls 0.0..1.0
+    # GT planes merged away by ``dedup_gt_planes`` (0 when deduplication is off).
+    gt_dedup_removed: int = 0
 
     @property
     def shape_mae_deg(self) -> float | None:
@@ -149,7 +151,85 @@ def interpolate_pr_curve_11pt(
     return tuple(out)
 
 
+def dedup_gt_planes_array(
+    gt_planes: np.ndarray,
+    bbox_diag: float,
+    *,
+    angle_deg: float = 1.0,
+    epsilon_rate: float = 0.01,
+) -> tuple[np.ndarray, int]:
+    """Merge duplicated GT planes: angle < ``angle_deg`` AND same offset.
+
+    Two GT planes are duplicates when their (antipodal-invariant) normals differ by less
+    than ``angle_deg`` and the point-to-plane distance between them is below
+    ``epsilon_rate * bbox_diag`` (the same tolerance the matcher uses). The first plane of
+    each group is kept (order-stable). With 1-to-1 matching a duplicated GT plane is a
+    guaranteed false negative for every model, hence this opt-in correction.
+
+    Returns ``(kept_planes (K', 6), n_removed)``. Non-finite rows are never merged.
+    """
+    gts = np.asarray(gt_planes, dtype=np.float64)
+    if gts.ndim != 2 or gts.shape[1] != 6 or gts.shape[0] < 2:
+        return gts, 0
+
+    finite = np.all(np.isfinite(gts), axis=1)
+    normals = safe_normalize_normals(np.where(finite[:, None], gts[:, 0:3], 0.0))
+    points = np.where(finite[:, None], gts[:, 3:6], 0.0)
+    cos_thresh = 1.0 - math.cos(math.radians(angle_deg))
+    dist_thresh = bbox_diag * epsilon_rate
+
+    keep: list[int] = []
+    for i in range(gts.shape[0]):
+        duplicate = False
+        if finite[i] and np.linalg.norm(normals[i]) > 1e-8:
+            for j in keep:
+                if not finite[j]:
+                    continue
+                cos_dist = 1.0 - abs(float(normals[i] @ normals[j]))
+                if cos_dist >= cos_thresh:
+                    continue
+                if abs(float(normals[j] @ (points[i] - points[j]))) < dist_thresh:
+                    duplicate = True
+                    break
+        if not duplicate:
+            keep.append(i)
+    return gts[keep], int(gts.shape[0] - len(keep))
+
+
 def evaluate_shape(
+    points: np.ndarray,
+    pred_planes: np.ndarray | None,
+    gt_planes: np.ndarray | None,
+    *,
+    dedup_gt_planes: bool = False,
+    dedup_angle_deg: float = 1.0,
+    **kwargs: Any,
+) -> ShapeEvalRecord:
+    """Evaluate one shape; optionally deduplicate GT planes first (default: off).
+
+    See ``_evaluate_shape_impl`` for the remaining keyword arguments. With
+    ``dedup_gt_planes=True`` GT planes closer than ``dedup_angle_deg`` and within the
+    ``epsilon_rate`` offset tolerance are merged before matching, and the number removed is
+    reported in ``ShapeEvalRecord.gt_dedup_removed``.
+    """
+    if not dedup_gt_planes or gt_planes is None:
+        return _evaluate_shape_impl(points, pred_planes, gt_planes, **kwargs)
+
+    gts = np.asarray(gt_planes)
+    if gts.ndim != 2 or gts.shape[1] != 6 or gts.shape[0] < 2:
+        return _evaluate_shape_impl(points, pred_planes, gt_planes, **kwargs)
+
+    deduped, n_removed = dedup_gt_planes_array(
+        gts,
+        compute_bbox_diagonal(points),
+        angle_deg=dedup_angle_deg,
+        epsilon_rate=float(kwargs.get("epsilon_rate", 0.01)),
+    )
+    record = _evaluate_shape_impl(points, pred_planes, deduped, **kwargs)
+    return replace(record, gt_dedup_removed=n_removed)
+
+
+def _evaluate_shape_impl(
     points: np.ndarray,
     pred_planes: np.ndarray | None,
     gt_planes: np.ndarray | None,

@@ -230,6 +230,23 @@ class LightningSymmetryModel(lightning.LightningModule):
         gt_normals = [t.to(self.device).float() if t is not None else None for t in gt_raw]
         return points, gt_normals, None, None
 
+    def _loss_diagnostic_context(self, batch, step_tag: str) -> dict:
+        """Extra facts for the non-finite diagnostic in SymPointLoss (built only on failure)."""
+        ctx: dict = {"step_tag": step_tag}
+        try:
+            ctx["epoch"] = int(self.current_epoch)
+            ctx["global_step"] = int(self.global_step)
+        except Exception:
+            pass
+        try:
+            scaler = getattr(self.trainer.precision_plugin, "scaler", None)
+            ctx["grad_scaler_scale"] = float(scaler.get_scale()) if scaler is not None else None
+        except Exception:
+            ctx["grad_scaler_scale"] = None
+        if isinstance(batch, dict) and batch.get("shape_ids") is not None:
+            ctx["shape_ids"] = list(batch["shape_ids"])
+        return ctx
+
     def _step(self, batch, step_tag: str) -> torch.Tensor:
         points, gt_normals, gt_padded, gt_mask = self._unpack_batch(batch)
 
@@ -252,6 +269,7 @@ class LightningSymmetryModel(lightning.LightningModule):
             gt_centers=gt_centers,
             gt_padded=gt_padded,
             gt_mask=gt_mask,
+            diagnostic_context=lambda: self._loss_diagnostic_context(batch, step_tag),
         )
 
         self.log(

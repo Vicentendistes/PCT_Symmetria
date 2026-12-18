@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Optional, Sequence
+import logging
+from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
 import numpy as np
 import torch
@@ -10,6 +11,50 @@ from scipy.optimize import linear_sum_assignment
 
 
 VALID_CENT_MODES = ("origin", "plane")
+
+logger = logging.getLogger(__name__)
+
+DiagnosticContext = Union[Mapping[str, Any], Callable[[], Mapping[str, Any]], None]
+
+
+class NonFiniteLossInputError(ValueError):
+    """NaN/Inf reached the Hungarian matching; ``report`` says which tensor and which samples.
+
+    Subclasses ``ValueError`` (what ``linear_sum_assignment`` used to raise) so existing
+    handlers keep working.
+    """
+
+    def __init__(self, message: str, report: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.report = report
+
+
+def describe_non_finite(named_tensors: Mapping[str, torch.Tensor]) -> dict[str, dict[str, Any]]:
+    """Per tensor: NaN/Inf counts and the batch rows (dim 0) that contain a non-finite value.
+
+    Only tensors that actually hold a NaN/Inf appear in the result.
+    """
+    report: dict[str, dict[str, Any]] = {}
+    for name, t in named_tensors.items():
+        if t is None or t.numel() == 0:
+            continue
+        t_det = t.detach()
+        finite = torch.isfinite(t_det)
+        if bool(finite.all()):
+            continue
+        n_nan = int(torch.isnan(t_det).sum())
+        n_inf = int(torch.isinf(t_det).sum())
+        bad_rows = (~finite).reshape(t_det.shape[0], -1).any(dim=1).nonzero().squeeze(1)
+        finite_vals = t_det[finite]
+        report[name] = {
+            "shape": list(t_det.shape),
+            "nan": n_nan,
+            "inf": n_inf,
+            "batch_indices": [int(i) for i in bad_rows.cpu().tolist()],
+            "finite_min": float(finite_vals.min()) if finite_vals.numel() else None,
+            "finite_max": float(finite_vals.max()) if finite_vals.numel() else None,
+        }
+    return report
 
 
 class SymPointLoss(nn.Module):
@@ -54,6 +99,51 @@ class SymPointLoss(nn.Module):
         self.cent_mode = str(cent_mode)
         self.cent_reg_weight = float(cent_reg_weight)
 
+    @staticmethod
+    def _raise_non_finite(
+        named_tensors: Mapping[str, torch.Tensor],
+        cost_bad_samples: Sequence[int],
+        diagnostic_context: DiagnosticContext,
+    ) -> None:
+        report = describe_non_finite(named_tensors)
+        context: dict[str, Any] = {}
+        try:
+            raw = diagnostic_context() if callable(diagnostic_context) else diagnostic_context
+            context = dict(raw or {})
+        except Exception as exc:  # diagnostics must never mask the real failure
+            context = {"diagnostic_context_error": repr(exc)}
+
+        affected = sorted({i for r in report.values() for i in r["batch_indices"]} | set(cost_bad_samples))
+        shape_ids = context.get("shape_ids")
+        affected_ids = (
+            [str(shape_ids[i]) for i in affected if i < len(shape_ids)]
+            if shape_ids is not None
+            else None
+        )
+        parts = [
+            f"{name}: {r['nan']} NaN / {r['inf']} Inf of shape {r['shape']} "
+            f"in batch rows {r['batch_indices']} (finite range [{r['finite_min']}, {r['finite_max']}])"
+            for name, r in report.items()
+        ] or ["no non-finite input tensor (cost matrix overflow)"]
+        message = (
+            "SymPointLoss: matrix contains invalid numeric entries (non-finite values before Hungarian "
+            f"matching). Tensors: {'; '.join(parts)}. Affected batch rows: {affected}"
+            + (f" (shape_ids: {affected_ids})" if affected_ids is not None else "")
+            + "."
+        )
+        extras = {k: v for k, v in context.items() if k != "shape_ids"}
+        if extras:
+            message += " Context: " + ", ".join(f"{k}={v}" for k, v in extras.items()) + "."
+        full_report = {
+            "tensors": report,
+            "cost_matrix_bad_samples": list(cost_bad_samples),
+            "affected_batch_indices": affected,
+            "affected_shape_ids": affected_ids,
+            "context": context,
+        }
+        logger.error(message)
+        raise NonFiniteLossInputError(message, full_report)
+
     def _confidence_loss_none(
         self,
         pred_confs: torch.Tensor,
@@ -79,12 +169,17 @@ class SymPointLoss(nn.Module):
         *,
         gt_padded: Optional[torch.Tensor] = None,
         gt_mask: Optional[torch.Tensor] = None,
+        diagnostic_context: DiagnosticContext = None,
     ) -> torch.Tensor:
         """Compute total weighted symmetry loss in fp32.
 
         Supports either:
           - ``gt_normals_list``: list of B tensors ``(K_b, 6)`` or ``None`` (legacy API)
           - ``gt_padded`` ``(B, K_max, 6)`` + ``gt_mask`` ``(B, K_max)`` bool (fast dict batch)
+
+        ``diagnostic_context`` (dict, or a zero-arg callable returning one; only evaluated on
+        failure) adds e.g. ``shape_ids``, ``global_step`` and ``grad_scaler_scale`` to the error
+        raised when non-finite values reach the Hungarian matching.
         """
         B, N_pred, M, _ = pred_normals.shape
         dev = pred_normals.device
@@ -157,6 +252,27 @@ class SymPointLoss(nn.Module):
 
                 cost_matrix = cost_angle + 0.5 * cost_offset  # (B, M, K_max)
                 cost_cpu = cost_matrix.cpu().numpy()
+
+            # Non-finite cost entries would make ``linear_sum_assignment`` fail with an opaque
+            # "matrix contains invalid numeric entries". Still abort, but say exactly what blew up.
+            bad_samples = [
+                b
+                for b, k in enumerate(ks)
+                if k > 0 and not np.isfinite(cost_cpu[b, :, :k]).all()
+            ]
+            if bad_samples:
+                self._raise_non_finite(
+                    {
+                        "pred_normals": pn,
+                        "pred_confs": pc,
+                        "pred_centers": pcent,
+                        "points": pts,
+                        "gt_padded": G_pad,
+                        "cost_matrix": cost_matrix,
+                    },
+                    bad_samples,
+                    diagnostic_context,
+                )
 
             matched_idx = np.zeros((B, K_max), dtype=np.int64)
             target_conf_np = np.zeros((B, M), dtype=np.float32)

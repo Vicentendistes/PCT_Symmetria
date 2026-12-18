@@ -8,6 +8,14 @@ Examples:
         --output-dir resultados_evaluacion/paper/E20_hard100k \
         --append-csv resultados_evaluacion/paper/evaluations.csv
 
+    # Post-processing grid from ONE GPU forward (one subfolder + one CSV row per variant)
+    python -m src.metrics.evaluate \
+        --checkpoint logs/relela/ablation-E20.../best.ckpt \
+        --dataset data/Symmetria-Hard-100k-preproc/test.h5 \
+        --output-dir resultados_evaluacion/paper/E20_hard100k_grid \
+        --postprocess-grid dbscan+mean,dbscan+max_conf,slot_agg_nms+mean,none \
+        --append-csv resultados_evaluacion/paper/evaluations.csv
+
     # PointNetGlobal
     python -m src.metrics.evaluate \
         --checkpoint logs/pointnet-global.../last.ckpt \
@@ -28,7 +36,6 @@ import argparse
 import csv
 import json
 import os
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -38,9 +45,11 @@ from src.metrics.adapters import (
     compute_file_sha256,
     detect_checkpoint_model_type,
     evaluate_dense_checkpoint,
+    evaluate_dense_checkpoint_multi,
     evaluate_external_predictions,
     evaluate_pointnet_global_checkpoint,
     inspect_checkpoint_metadata,
+    load_source_postprocess,
     save_predictions_npz,
 )
 from src.metrics.core import DEFAULT_EXCLUDED_CATEGORIES, aggregate_results
@@ -50,6 +59,15 @@ from src.metrics.postprocess import (
     VALID_DBSCAN_BACKENDS,
     VALID_POSTPROCESS_MODES,
 )
+from src.utils.traceability import (
+    INIT_CHECKPOINT_FIELDS,
+    detect_gpu_name,
+    git_head_and_dirty,
+    is_generic_dataset_name,
+)
+
+# Resolved ``--cluster-rep auto`` (aligned with the paper's official policy: DBSCAN + mean).
+DEFAULT_CLUSTER_REP = "mean"
 
 
 EVALUATIONS_CSV_FIELDS = [
@@ -123,37 +141,49 @@ EVALUATIONS_CSV_FIELDS = [
     "device",
     "gpu_name",
     "summary_json_path",
+    # --- appended (schema v2.1): older CSVs are upgraded in place by append_evaluation_csv ---
+    "postprocess_variant",
+    "dedup_gt_planes",
+    "gt_dedup_removed",
+    "source_postprocess_mode",
+    "source_post_conf_threshold",
+    "source_dbscan_eps",
+    "source_dbscan_min_samples",
+    "source_cluster_rep",
+    "source_postprocess_origin",
+    *INIT_CHECKPOINT_FIELDS,
 ]
 
 
 def get_git_info(repo_dir: Path | None = None) -> tuple[str | None, bool | None]:
-    """Return (short_commit_hash, is_dirty) for traceability, or (None, None)."""
-    cwd = str(repo_dir or Path(__file__).resolve().parents[2])
+    """Return (commit_hash, is_dirty) for traceability, or (None, None).
+
+    ``is_dirty`` only counts *tracked* modifications; untracked files (notebooks, screenshots,
+    result folders) do not make the code dirty.
+    """
+    cwd = repo_dir or Path(__file__).resolve().parents[2]
     try:
-        commit = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=cwd,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        status = subprocess.check_output(
-            ["git", "status", "--porcelain"],
-            cwd=cwd,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return commit, bool(status)
+        return git_head_and_dirty(cwd)
     except Exception:
         return None, None
 
 
 def infer_dataset_name(dataset_path: Path) -> str:
+    """Readable, collision-free dataset name.
+
+    ``Symmetria-Hard-100k-preproc/test.h5`` -> ``Symmetria-Hard-100k-preproc`` (unchanged).
+    When the folder is itself generic (``fold_0``, ``split1``...), the parent is prefixed:
+    ``ShapeNet_Symmetry_850-folds/fold_0/test.h5`` -> ``ShapeNet_Symmetry_850-folds/fold_0``.
+    """
     resolved = dataset_path.expanduser().resolve()
     parent = resolved.parent.name
     stem = resolved.stem
-    if stem == "test":
-        return parent or stem
-    return f"{parent}_{stem}" if parent else stem
+    base = parent if stem == "test" else (f"{parent}_{stem}" if parent else stem)
+    if parent and is_generic_dataset_name(parent):
+        grand = resolved.parent.parent.name
+        if grand:
+            return f"{grand}/{base}"
+    return base or stem
 
 
 def infer_run_name(
@@ -162,6 +192,7 @@ def infer_run_name(
     predictions: Path | None,
     dataset_name: str,
 ) -> str:
+    dataset_name = dataset_name.replace("/", "_")
     if checkpoint is not None:
         # Typical path: .../logs/<exp_name>/version_X/checkpoints/<ckpt>.ckpt
         parts = checkpoint.resolve().parts
@@ -199,8 +230,15 @@ def build_summary_payload(
     git_commit: str | None,
     git_dirty: bool | None,
     timestamp_utc: str,
+    init_checkpoint: dict[str, Any] | None = None,
+    postprocess_variant: str | None = None,
 ) -> dict[str, Any]:
     n_shapes = len(adapter_result.records)
+    gpu_name = adapter_result.gpu_name
+    if not gpu_name and str(adapter_result.device).startswith("cuda"):
+        gpu_name = detect_gpu_name()
+    dedup_enabled = bool(eval_params.get("dedup_gt_planes", False))
+    removed_per_shape = [int(r.gt_dedup_removed) for r in adapter_result.records]
     denom = max(n_shapes, 1)
 
     cost_metrics = {
@@ -256,13 +294,24 @@ def build_summary_payload(
             "extra_external_ids": adapter_result.extra_external_ids,
             "git_commit": git_commit,
             "git_dirty": git_dirty,
+            "init_checkpoint": (
+                {k: init_checkpoint.get(k) for k in INIT_CHECKPOINT_FIELDS}
+                if init_checkpoint
+                else None
+            ),
+        },
+        "postprocess_variant": postprocess_variant,
+        "gt_dedup": {
+            "enabled": dedup_enabled,
+            "planes_removed": int(sum(removed_per_shape)),
+            "shapes_affected": int(sum(1 for n in removed_per_shape if n > 0)),
         },
         "hparams": adapter_result.hparams,
         "eval_params": eval_params,
         "postprocess_params": postprocess_params,
         "runtime": {
             "device": adapter_result.device,
-            "gpu_name": adapter_result.gpu_name,
+            "gpu_name": gpu_name,
             "cpu_count": os.cpu_count(),
             **runtime_config,
         },
@@ -280,6 +329,10 @@ def build_csv_row(summary: dict[str, Any], summary_json_path: Path | None) -> di
     cost = summary["cost"]
     m_all = summary["metrics"]["all"]
     m_flt = summary["metrics"]["filtered"]
+    dedup = summary.get("gt_dedup") or {}
+    init_ckpt = tr.get("init_checkpoint") or {}
+    # `--model-type external` rows keep the post-processing of origin (not just "external")
+    src_pp = pp.get("source") or {}
 
     def _fmt(val: Any) -> Any:
         return "" if val is None else val
@@ -357,7 +410,30 @@ def build_csv_row(summary: dict[str, Any], summary_json_path: Path | None) -> di
         "device": rt["device"],
         "gpu_name": _fmt(rt.get("gpu_name")),
         "summary_json_path": str(summary_json_path.resolve()) if summary_json_path else "",
+        "postprocess_variant": _fmt(summary.get("postprocess_variant")),
+        "dedup_gt_planes": bool(ev.get("dedup_gt_planes", False)),
+        "gt_dedup_removed": int(dedup.get("planes_removed", 0)),
+        "source_postprocess_mode": _fmt(src_pp.get("mode")),
+        "source_post_conf_threshold": _fmt(src_pp.get("conf_threshold")),
+        "source_dbscan_eps": _fmt(src_pp.get("dbscan_eps")),
+        "source_dbscan_min_samples": _fmt(src_pp.get("dbscan_min_samples")),
+        "source_cluster_rep": _fmt(src_pp.get("cluster_rep")),
+        "source_postprocess_origin": _fmt(src_pp.get("origin")),
+        **{k: _fmt(init_ckpt.get(k)) for k in INIT_CHECKPOINT_FIELDS},
     }
+
+
+def _upgrade_csv_header(csv_path: Path) -> None:
+    """Rewrite ``csv_path`` with the current header, padding old rows with empty values."""
+    with csv_path.open("r", encoding="utf-8", newline="") as fh:
+        old_rows = list(csv.DictReader(fh))
+    tmp_path = csv_path.with_suffix(csv_path.suffix + ".tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=EVALUATIONS_CSV_FIELDS)
+        writer.writeheader()
+        for row in old_rows:
+            writer.writerow(row)
+    os.replace(tmp_path, csv_path)
 
 
 def append_evaluation_csv(csv_path: Path, row: dict[str, Any]) -> None:
@@ -367,10 +443,16 @@ def append_evaluation_csv(csv_path: Path, row: dict[str, Any]) -> None:
         with csv_path.open("r", encoding="utf-8", newline="") as fh:
             existing_header = next(csv.reader(fh), [])
         if existing_header != EVALUATIONS_CSV_FIELDS:
-            raise ValueError(
-                f"CSV schema mismatch in {csv_path}: existing header has "
-                f"{len(existing_header)} columns, expected {len(EVALUATIONS_CSV_FIELDS)}."
-            )
+            # Older CSVs whose header is a strict prefix of the current schema are upgraded in
+            # place (old rows get empty values for the new columns). Anything else is rejected.
+            n_old = len(existing_header)
+            if n_old < len(EVALUATIONS_CSV_FIELDS) and EVALUATIONS_CSV_FIELDS[:n_old] == existing_header:
+                _upgrade_csv_header(csv_path)
+            else:
+                raise ValueError(
+                    f"CSV schema mismatch in {csv_path}: existing header has "
+                    f"{len(existing_header)} columns, expected {len(EVALUATIONS_CSV_FIELDS)}."
+                )
     with csv_path.open("a", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=EVALUATIONS_CSV_FIELDS)
         if not file_exists:
@@ -505,6 +587,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="GT tie-breaking rule when multiple GTs fall within threshold (default: closest).",
     )
     parser.add_argument(
+        "--dedup-gt-planes",
+        action="store_true",
+        help=(
+            "Merge duplicated GT planes (angle < 1 deg and same offset within epsilon-rate) before "
+            "matching, to report with and without deduplication. Default: off (legacy behaviour)."
+        ),
+    )
+    parser.add_argument(
+        "--init-checkpoint-json",
+        default=None,
+        help=(
+            "Fine-tuning provenance as inline JSON or a path to a JSON file with the "
+            "init_checkpoint_* fields (sha256, epoch, global_step, val_loss, source_run, "
+            "source_protocol); recorded in summary.json and evaluations.csv."
+        ),
+    )
+    parser.add_argument(
         "--exclude-categories",
         nargs="*",
         default=list(DEFAULT_EXCLUDED_CATEGORIES),
@@ -545,7 +644,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=("auto", *VALID_CLUSTER_REPS),
         help=(
             "Representative selection per cluster/slot "
-            "(default: auto -> 'max_conf' for dbscan, 'mean' for slot_agg_nms)."
+            "(default: auto -> 'mean', the paper's official policy for dbscan and slot_agg_nms). "
+            "Pass '--cluster-rep max_conf' explicitly to reproduce historical results."
+        ),
+    )
+    parser.add_argument(
+        "--postprocess-grid",
+        default=None,
+        help=(
+            "Comma-separated post-processing variants evaluated from ONE GPU forward, e.g. "
+            "'dbscan+mean,dbscan+max_conf,slot_agg_nms+mean,none'. Each variant is MODE[+REP] "
+            "(REP in max_conf|mean|medoid; default mean) and gets its own subfolder "
+            "<output-dir>/<mode>_<rep>/ plus one evaluations.csv row. Shares --post-conf-threshold, "
+            "--dbscan-eps and --dbscan-min-samples; dense checkpoints only."
         ),
     )
     parser.add_argument(
@@ -601,6 +712,54 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def parse_postprocess_grid(spec: str) -> list[tuple[str, str]]:
+    """Parse ``'dbscan+mean,dbscan+max_conf,none'`` into ``[(mode, cluster_rep), ...]``."""
+    variants: list[tuple[str, str]] = []
+    for raw in spec.replace(";", ",").split(","):
+        token = raw.strip()
+        if not token:
+            continue
+        mode, _, rep_name = token.partition("+")
+        mode = mode.strip()
+        rep_name = rep_name.strip() or DEFAULT_CLUSTER_REP
+        if mode not in VALID_POSTPROCESS_MODES:
+            raise ValueError(
+                f"Invalid mode {mode!r} in --postprocess-grid; expected one of {VALID_POSTPROCESS_MODES}."
+            )
+        if rep_name not in VALID_CLUSTER_REPS:
+            raise ValueError(
+                f"Invalid cluster_rep {rep_name!r} in --postprocess-grid; expected one of {VALID_CLUSTER_REPS}."
+            )
+        if mode == "none":
+            rep_name = DEFAULT_CLUSTER_REP  # unused by 'none'; normalised so 'none+x' cannot duplicate
+        variant = (mode, rep_name)
+        if variant in variants:
+            raise ValueError(f"Duplicate variant {token!r} in --postprocess-grid.")
+        variants.append(variant)
+    if not variants:
+        raise ValueError("--postprocess-grid must list at least one variant.")
+    return variants
+
+
+def postprocess_variant_label(mode: str, cluster_rep: str) -> str:
+    return "none" if mode == "none" else f"{mode}_{cluster_rep}"
+
+
+def _load_init_checkpoint(spec: str | None) -> dict[str, Any] | None:
+    if not spec:
+        return None
+    candidate = Path(spec)
+    try:
+        is_file = candidate.is_file()
+    except OSError:
+        is_file = False
+    raw = candidate.read_text(encoding="utf-8") if is_file else spec
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise ValueError("--init-checkpoint-json must be a JSON object.")
+    return {k: payload.get(k) for k in INIT_CHECKPOINT_FIELDS}
+
+
 def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     dataset_path = args.dataset.expanduser()
     if not dataset_path.exists():
@@ -639,36 +798,31 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
         "epsilon_rate": args.epsilon_rate,
         "eval_conf_threshold": eval_conf_threshold,
         "matching_mode": args.matching_mode,
+        "dedup_gt_planes": bool(getattr(args, "dedup_gt_planes", False)),
     }
 
+    grid_spec = getattr(args, "postprocess_grid", None)
+    grid_variants = parse_postprocess_grid(grid_spec) if grid_spec else None
+    if grid_variants is not None:
+        if model_type != "dense":
+            raise ValueError("--postprocess-grid only applies to dense checkpoints.")
+        if args.postprocess != "auto" or args.cluster_rep != "auto":
+            raise ValueError(
+                "--postprocess-grid already lists mode and cluster_rep per variant; "
+                "do not combine it with explicit --postprocess/--cluster-rep."
+            )
+
+    init_checkpoint = _load_init_checkpoint(getattr(args, "init_checkpoint_json", None))
     workers = parse_workers(str(args.workers))
     checkpoint_sha256: str | None = None
     if args.checkpoint is not None and not args.skip_sha256:
         checkpoint_sha256 = compute_file_sha256(args.checkpoint)
 
+    # ``results`` holds one (label, postprocess_params, adapter_result) per emitted run.
+    results: list[tuple[str | None, dict[str, Any], AdapterRunResult]] = []
+
     if model_type == "dense":
-        resolved_postprocess = args.postprocess
-        if resolved_postprocess == "auto":
-            resolved_postprocess = "dbscan" if detected_head_type == "dense" else "none"
-        resolved_cluster_rep = args.cluster_rep
-        if resolved_cluster_rep == "auto":
-            resolved_cluster_rep = (
-                "mean" if resolved_postprocess == "slot_agg_nms" else "max_conf"
-            )
-        post_config = PostprocessConfig(
-            mode=resolved_postprocess,
-            conf_threshold=args.post_conf_threshold,
-            dbscan_eps=args.dbscan_eps,
-            dbscan_min_samples=args.dbscan_min_samples,
-            cluster_rep=resolved_cluster_rep,
-            dbscan_backend=args.dbscan_backend,
-            normalize_normals_before_dbscan=args.normalize_before_dbscan,
-        )
-        postprocess_params = post_config.to_dict()
-        adapter_result = evaluate_dense_checkpoint(
-            args.checkpoint,
-            dataset_path,
-            post_config=post_config,
+        dense_kwargs = dict(
             eval_kwargs=eval_kwargs,
             device_str=args.device,
             batch_size=args.batch_size,
@@ -679,98 +833,186 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             save_predictions=args.save_predictions,
             show_progress=not args.quiet,
         )
+
+        def _config(mode: str, rep: str) -> PostprocessConfig:
+            return PostprocessConfig(
+                mode=mode,
+                conf_threshold=args.post_conf_threshold,
+                dbscan_eps=args.dbscan_eps,
+                dbscan_min_samples=args.dbscan_min_samples,
+                cluster_rep=rep,
+                dbscan_backend=args.dbscan_backend,
+                normalize_normals_before_dbscan=args.normalize_before_dbscan,
+            )
+
+        if grid_variants is not None:
+            configs = [_config(m, r) for m, r in grid_variants]
+            grid_results = evaluate_dense_checkpoint_multi(
+                args.checkpoint, dataset_path, post_configs=configs, **dense_kwargs
+            )
+            for cfg, res in zip(configs, grid_results):
+                results.append(
+                    (postprocess_variant_label(cfg.mode, cfg.cluster_rep), cfg.to_dict(), res)
+                )
+        else:
+            resolved_postprocess = args.postprocess
+            if resolved_postprocess == "auto":
+                resolved_postprocess = "dbscan" if detected_head_type == "dense" else "none"
+            resolved_cluster_rep = args.cluster_rep
+            if resolved_cluster_rep == "auto":
+                resolved_cluster_rep = DEFAULT_CLUSTER_REP
+            post_config = _config(resolved_postprocess, resolved_cluster_rep)
+            results.append(
+                (
+                    None,
+                    post_config.to_dict(),
+                    evaluate_dense_checkpoint(
+                        args.checkpoint, dataset_path, post_config=post_config, **dense_kwargs
+                    ),
+                )
+            )
     elif model_type == "pointnet_global":
-        postprocess_params = {"mode": "none"}
-        adapter_result = evaluate_pointnet_global_checkpoint(
-            args.checkpoint,
-            dataset_path,
-            eval_kwargs=eval_kwargs,
-            device_str=args.device,
-            batch_size=args.batch_size,
-            amp_mode=args.amp,
-            allow_tf32=args.tf32,
-            max_shapes=args.max_shapes,
-            save_predictions=args.save_predictions,
-            show_progress=not args.quiet,
+        results.append(
+            (
+                None,
+                {"mode": "none"},
+                evaluate_pointnet_global_checkpoint(
+                    args.checkpoint,
+                    dataset_path,
+                    eval_kwargs=eval_kwargs,
+                    device_str=args.device,
+                    batch_size=args.batch_size,
+                    amp_mode=args.amp,
+                    allow_tf32=args.tf32,
+                    max_shapes=args.max_shapes,
+                    save_predictions=args.save_predictions,
+                    show_progress=not args.quiet,
+                ),
+            )
         )
     else:
-        postprocess_params = {"mode": "external"}
-        adapter_result = evaluate_external_predictions(
-            args.predictions,
-            dataset_path,
-            eval_kwargs=eval_kwargs,
-            max_shapes=args.max_shapes,
-            strict_ids=args.strict_external,
-            save_predictions=args.save_predictions,
-            show_progress=not args.quiet,
+        # Re-scoring of saved planes: keep the post-processing of origin instead of losing it.
+        source_pp = load_source_postprocess(args.predictions)
+        external_params: dict[str, Any] = {"mode": "external"}
+        if source_pp is not None:
+            external_params["source"] = source_pp
+        results.append(
+            (
+                None,
+                external_params,
+                evaluate_external_predictions(
+                    args.predictions,
+                    dataset_path,
+                    eval_kwargs=eval_kwargs,
+                    max_shapes=args.max_shapes,
+                    strict_ids=args.strict_external,
+                    save_predictions=args.save_predictions,
+                    show_progress=not args.quiet,
+                ),
+            )
         )
 
-    metrics = aggregate_results(
-        adapter_result.records,
-        exclude_categories=args.exclude_categories,
-    )
-
     dataset_name = infer_dataset_name(dataset_path)
-    run_name = args.run_name or infer_run_name(
+    base_run_name = args.run_name or infer_run_name(
         model_type, args.checkpoint, args.predictions, dataset_name
     )
     git_commit, git_dirty = get_git_info()
     timestamp_utc = datetime.now(timezone.utc).isoformat()
+    output_root = args.output_dir.expanduser()
+    runtime_config = {
+        "batch_size": args.batch_size if model_type != "external" else None,
+        "workers": workers if model_type == "dense" else 0,
+        "amp": args.amp if model_type != "external" else "none",
+        "tf32": bool(args.tf32) if model_type != "external" else False,
+        "max_shapes": args.max_shapes,
+    }
+    if grid_variants is not None:
+        runtime_config["postprocess_grid"] = [
+            postprocess_variant_label(m, r) for m, r in grid_variants
+        ]
+        runtime_config["grid_single_forward"] = True
 
-    summary = build_summary_payload(
-        run_name=run_name,
-        adapter_result=adapter_result,
-        metrics=metrics,
-        dataset_path=dataset_path,
-        checkpoint_path=args.checkpoint,
-        checkpoint_sha256=checkpoint_sha256,
-        predictions_path=args.predictions,
-        eval_params={
-            **eval_kwargs,
-            "exclude_categories": list(args.exclude_categories),
-        },
-        postprocess_params=postprocess_params,
-        runtime_config={
-            "batch_size": args.batch_size if model_type != "external" else None,
-            "workers": workers if model_type == "dense" else 0,
-            "amp": args.amp if model_type != "external" else "none",
-            "tf32": bool(args.tf32) if model_type != "external" else False,
-            "max_shapes": args.max_shapes,
-        },
-        git_commit=git_commit,
-        git_dirty=git_dirty,
-        timestamp_utc=timestamp_utc,
-    )
-
-    output_dir = args.output_dir.expanduser()
-    output_dir.mkdir(parents=True, exist_ok=True)
-    summary_path = output_dir / "summary.json"
-    summary_path.write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-
-    if args.save_predictions:
-        save_predictions_npz(
-            output_dir / "predictions.npz",
-            adapter_result.saved_shape_ids,
-            adapter_result.saved_planes,
+    summaries: dict[str, dict[str, Any]] = {}
+    for label, postprocess_params, adapter_result in results:
+        metrics = aggregate_results(
+            adapter_result.records,
+            exclude_categories=args.exclude_categories,
+        )
+        run_name = base_run_name if label is None else f"{base_run_name}__{label}"
+        summary = build_summary_payload(
+            run_name=run_name,
+            adapter_result=adapter_result,
+            metrics=metrics,
+            dataset_path=dataset_path,
+            checkpoint_path=args.checkpoint,
+            checkpoint_sha256=checkpoint_sha256,
+            predictions_path=args.predictions,
+            eval_params={
+                **eval_kwargs,
+                "exclude_categories": list(args.exclude_categories),
+            },
+            postprocess_params=postprocess_params,
+            runtime_config=runtime_config,
+            git_commit=git_commit,
+            git_dirty=git_dirty,
+            timestamp_utc=timestamp_utc,
+            init_checkpoint=init_checkpoint,
+            postprocess_variant=label,
         )
 
-    if args.save_per_shape:
-        write_per_shape_csv(output_dir / "per_shape.csv", adapter_result.records)
+        output_dir = output_root if label is None else output_root / label
+        output_dir.mkdir(parents=True, exist_ok=True)
+        summary_path = output_dir / "summary.json"
+        summary_path.write_text(
+            json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
 
-    if args.append_csv is not None:
-        csv_row = build_csv_row(summary, summary_path)
-        append_evaluation_csv(args.append_csv.expanduser(), csv_row)
+        if args.save_predictions:
+            save_predictions_npz(
+                output_dir / "predictions.npz",
+                adapter_result.saved_shape_ids,
+                adapter_result.saved_planes,
+                postprocess_params=postprocess_params if model_type != "external" else None,
+            )
 
-    if not args.quiet:
-        print_report(summary)
-        print(f"Saved summary to: {summary_path.resolve()}")
+        if args.save_per_shape:
+            write_per_shape_csv(output_dir / "per_shape.csv", adapter_result.records)
+
         if args.append_csv is not None:
-            print(f"Appended row to:  {args.append_csv.expanduser().resolve()}")
+            csv_row = build_csv_row(summary, summary_path)
+            append_evaluation_csv(args.append_csv.expanduser(), csv_row)
 
-    return summary
+        if not args.quiet:
+            print_report(summary)
+            print(f"Saved summary to: {summary_path.resolve()}")
+            if args.append_csv is not None:
+                print(f"Appended row to:  {args.append_csv.expanduser().resolve()}")
+        summaries[label or ""] = summary
+
+    if grid_variants is None:
+        return summaries[""]
+
+    grid_payload = {
+        "schema_version": "2.0",
+        "single_forward": True,
+        "variants": list(summaries.keys()),
+        "headline": {
+            label: {
+                "all_mAP_standard": sm["metrics"]["all"]["mAP_standard"],
+                "filtered_mAP_standard": sm["metrics"]["filtered"]["mAP_standard"],
+                "filtered_exact_match_rate": sm["metrics"]["filtered"]["exact_match_rate"],
+                "filtered_fp_per_shape": sm["metrics"]["filtered"]["fp_per_shape"],
+                "summary_json": str((output_root / label / "summary.json").resolve()),
+            }
+            for label, sm in summaries.items()
+        },
+    }
+    output_root.mkdir(parents=True, exist_ok=True)
+    (output_root / "grid_summary.json").write_text(
+        json.dumps(grid_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {**grid_payload, "summaries": summaries}
 
 
 def main(argv: list[str] | None = None) -> int:

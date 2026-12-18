@@ -46,6 +46,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from src.utils.traceability import (  # noqa: E402
+    INIT_CHECKPOINT_FIELDS,
+    detect_gpu_name,
+    git_head_and_dirty,
+    inspect_init_checkpoint,
+    is_generic_dataset_name,
+)
+
 SCHEMA_VERSION = 1
 
 # Hardcoded hardware blacklist shared with relela-bot
@@ -112,21 +120,9 @@ def atomic_write_yaml(path: Path, payload: dict[str, Any]) -> None:
 
 
 def get_git_info(repo_dir: Path = REPO_ROOT) -> tuple[str, bool]:
+    """Return (short_commit, dirty). ``dirty`` ignores untracked files (notebooks, results...)."""
     try:
-        commit = subprocess.check_output(
-            ["git", "rev-parse", "--short=12", "HEAD"],
-            cwd=str(repo_dir),
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        dirty = bool(
-            subprocess.check_output(
-                ["git", "status", "--porcelain"],
-                cwd=str(repo_dir),
-                stderr=subprocess.DEVNULL,
-                text=True,
-            ).strip()
-        )
+        commit, dirty = git_head_and_dirty(repo_dir, short=12)
         return (commit or "unknown", dirty)
     except Exception:
         return ("unknown", False)
@@ -147,6 +143,14 @@ class RunMeta:
     dataset_name: str = "unknown"
     resumed_from: str | None = None
     init_from_checkpoint: str | None = None
+    precision: str | None = None
+    # Fine-tuning provenance (only set when --init-from-checkpoint is actually used)
+    init_checkpoint_sha256: str | None = None
+    init_checkpoint_epoch: int | None = None
+    init_checkpoint_global_step: int | None = None
+    init_checkpoint_val_loss: float | None = None
+    init_checkpoint_source_run: str | None = None
+    init_checkpoint_source_protocol: str | None = None
     launched_by: str = "manual"
     start_utc: str = field(default_factory=utc_now_iso)
     end_utc: str | None = None
@@ -360,6 +364,23 @@ def _is_cache_ready(cache_dir: Path, expected_sizes: dict[str, int] | None = Non
     return True
 
 
+def dataset_cache_key(dataset_arg: str) -> str:
+    """Cache folder name for a dataset argument.
+
+    Plain names (``Symmetria-Hard-100k-preproc``) are unchanged. When the final folder is
+    generic (``fold_0``, ``split1``...) and exists locally, the parent folder is prefixed
+    (``ShapeNet_Symmetry_850-folds/fold_0``) so ``fold_0/1/2`` never share a cache entry.
+    """
+    raw_path = Path(dataset_arg).expanduser()
+    if raw_path.is_dir():
+        name = raw_path.name
+        parent = raw_path.resolve().parent.name
+        if parent and is_generic_dataset_name(name):
+            return f"{parent}/{name}"
+        return name
+    return dataset_arg.strip().strip("/")
+
+
 def prepare_local_dataset_cache(
     dataset_arg: str,
     *,
@@ -375,7 +396,7 @@ def prepare_local_dataset_cache(
     if raw_path.is_dir() and not str(raw_path.resolve()).startswith("/data/"):
         return (raw_path.resolve(), False)
 
-    dataset_name = raw_path.name if raw_path.is_dir() else dataset_arg.strip().strip("/")
+    dataset_name = dataset_cache_key(dataset_arg)
     src_dir = raw_path if raw_path.is_dir() else (data_root / dataset_name)
     dst_dir = cache_root.expanduser() / dataset_name
     lock_file = cache_root.expanduser() / f".{sanitize_token(dataset_name)}.lock"
@@ -977,6 +998,7 @@ def run_post_train_evaluations(
     device: str = "auto",
     postprocess: str = "auto",
     cluster_rep: str = "mean",
+    init_checkpoint_info: dict[str, Any] | None = None,
 ) -> list[Path]:
     import torch
     from src.metrics.evaluate import parse_args as eval_parse_args, run_evaluation
@@ -1018,6 +1040,9 @@ def run_post_train_evaluations(
             "--save-per-shape",
             "--quiet",
         ]
+        if init_checkpoint_info:
+            # Propagate fine-tuning provenance into eval/<ds>/summary.json and evaluations.csv
+            argv += ["--init-checkpoint-json", json.dumps({k: init_checkpoint_info.get(k) for k in INIT_CHECKPOINT_FIELDS})]
         eval_args = eval_parse_args(argv)
         run_evaluation(eval_args)
         summary_paths.append(out_dir / "summary.json")
@@ -1055,6 +1080,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--init-from-checkpoint",
         default=None,
         help="Load model weights only (state_dict, strict=True) for fine-tuning; ignored if --resume finds a run checkpoint",
+    )
+    p.add_argument(
+        "--init-source-run",
+        default=None,
+        help="Label of the run that produced --init-from-checkpoint (default: derived from its run_meta.json/path)",
+    )
+    p.add_argument(
+        "--init-source-protocol",
+        default=None,
+        help="Free-text training protocol of the init checkpoint (default: derived from its hyper-parameters)",
     )
     p.add_argument("--hub-primary", default="relela-03:~/paper_runs", help="Primary hub host:path")
     p.add_argument("--hub-secondary", default="relela-06:~/paper_runs_mirror", help="Secondary hub host:path")
@@ -1110,13 +1145,14 @@ def run_experiment(args: argparse.Namespace) -> int:
         run_id=run_id,
         git_commit=git_commit,
         git_dirty=git_dirty,
-        dataset_name=Path(args.dataset).name,
+        dataset_name=dataset_cache_key(args.dataset),
         launched_by=args.launched_by,
     )
 
     cache_read_lock = None
     used_cache = False
-    cached_dataset_name = Path(args.dataset).name
+    cached_dataset_name = dataset_cache_key(args.dataset)
+    init_checkpoint_info: dict[str, Any] | None = None
 
     # Convert SIGTERM into KeyboardInterrupt so Lightning exits cleanly
     def _handle_sigterm(signum, frame):
@@ -1135,6 +1171,10 @@ def run_experiment(args: argparse.Namespace) -> int:
             min_free_gb=args.min_free_gb,
             skip_gpu_check=skip_gpu,
         )
+        if gpu_name == "cpu" and args.accelerator != "cpu" and args.gpu >= 0:
+            # Pre-flight skipped (Colab/containers without nvidia-smi): report the GPU that is
+            # really used instead of a misleading "cpu".
+            gpu_name = detect_gpu_name(0) or gpu_name
         meta.gpu_name = gpu_name
 
         # 2. Local HDF5 dataset cache
@@ -1147,7 +1187,10 @@ def run_experiment(args: argparse.Namespace) -> int:
             cache_root=args.cache_dir,
             data_root=args.data_root,
         )
-        cached_dataset_name = local_dataset_dir.name
+        if used_cache:
+            cached_dataset_name = dataset_cache_key(args.dataset)
+        else:
+            cached_dataset_name = local_dataset_dir.name
         meta.dataset_name = cached_dataset_name
         if used_cache:
             # Hold shared lock while reading cache so sibling runs don't delete it
@@ -1169,6 +1212,7 @@ def run_experiment(args: argparse.Namespace) -> int:
             accelerator=args.accelerator,
         )
         atomic_write_yaml(run_dir / "config_resolved.yaml", resolved_cfg)
+        meta.precision = str((resolved_cfg.get("trainer") or {}).get("precision") or "32-true")
 
         # 4. Resolve resume checkpoint (if requested) or weights-only init checkpoint (for fine-tuning)
         resume_ckpt = resolve_resume_checkpoint(args.resume, run_dir)
@@ -1180,6 +1224,14 @@ def run_experiment(args: argparse.Namespace) -> int:
             init_ckpt = cand_init
         meta.resumed_from = str(resume_ckpt) if resume_ckpt is not None else None
         meta.init_from_checkpoint = str(init_ckpt) if init_ckpt is not None else None
+        if init_ckpt is not None:
+            init_checkpoint_info = inspect_init_checkpoint(
+                init_ckpt,
+                source_run=args.init_source_run,
+                source_protocol=args.init_source_protocol,
+            )
+            for key, value in init_checkpoint_info.items():
+                setattr(meta, key, value)
         atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
 
         if args.dry_run:
@@ -1285,6 +1337,7 @@ def run_experiment(args: argparse.Namespace) -> int:
                 device=eval_device,
                 postprocess=args.eval_postprocess,
                 cluster_rep=args.eval_cluster_rep,
+                init_checkpoint_info=init_checkpoint_info,
             )
 
         # 8. Mark finished before hub push so the synced hub copy reflects state="finished"

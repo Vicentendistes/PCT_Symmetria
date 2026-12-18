@@ -17,7 +17,7 @@ from concurrent.futures import Future, ProcessPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Sequence
 
 import h5py
 import numpy as np
@@ -25,6 +25,7 @@ import torch
 from tqdm import tqdm
 
 from src.metrics.core import ShapeEvalRecord, evaluate_shape, parse_shape_metadata
+from src.utils.traceability import detect_gpu_name
 from src.metrics.postprocess import (
     PostprocessConfig,
     init_cpu_worker,
@@ -201,8 +202,14 @@ def save_predictions_npz(
     output_path: str | Path,
     shape_ids: list[str],
     planes_list: list[np.ndarray],
+    postprocess_params: dict[str, Any] | None = None,
 ) -> Path:
-    """Save consolidated predictions in the standard CSR-style .npz schema."""
+    """Save consolidated predictions in the standard CSR-style .npz schema.
+
+    ``postprocess_params`` (optional) is stored as a JSON string under ``postprocess_json`` so a
+    later ``--model-type external`` re-scoring can recover the post-processing of origin. The
+    extra key is ignored by ``load_external_predictions`` (older readers keep working).
+    """
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -224,13 +231,51 @@ def save_predictions_npz(
         if cursor > 0
         else np.empty((0, 7), dtype=np.float32)
     )
+    extra: dict[str, Any] = {}
+    if postprocess_params is not None:
+        extra["postprocess_json"] = np.asarray(
+            json.dumps(_to_json_safe(postprocess_params), sort_keys=True)
+        )
     np.savez_compressed(
         out,
         shape_ids=np.asarray(shape_ids, dtype=str),
         planes=stacked,
         offsets=offsets,
+        **extra,
     )
     return out
+
+
+def load_source_postprocess(predictions_path: str | Path) -> dict[str, Any] | None:
+    """Recover the post-processing that produced an external predictions file, if recorded.
+
+    Lookup order: (1) ``postprocess_json`` inside the ``.npz``; (2) the sibling ``summary.json``
+    written by ``src.metrics.evaluate`` next to the predictions (``postprocess_params``; if that
+    summary is itself an ``external`` re-scoring, its own recorded ``source`` is used).
+    Returns the parameter dict plus ``origin`` (where it was found), or ``None``.
+    """
+    path = Path(predictions_path)
+    if path.suffix.casefold() == ".npz" and path.is_file():
+        try:
+            with np.load(path, allow_pickle=False) as data:
+                if "postprocess_json" in data.files:
+                    params = json.loads(str(data["postprocess_json"]))
+                    if isinstance(params, dict) and params:
+                        return {**params, "origin": "npz"}
+        except Exception:
+            pass
+    sibling = path.parent / "summary.json"
+    if sibling.is_file():
+        try:
+            payload = json.loads(sibling.read_text(encoding="utf-8"))
+            pp = payload.get("postprocess_params") or {}
+            if payload.get("model_type") == "external":
+                pp = pp.get("source") or {}
+            if isinstance(pp, dict) and pp.get("mode") not in (None, "external"):
+                return {**pp, "origin": "summary.json"}
+        except Exception:
+            pass
+    return None
 
 
 def load_external_predictions(path: str | Path) -> dict[str, np.ndarray]:
@@ -326,6 +371,18 @@ def load_external_predictions(path: str | Path) -> dict[str, np.ndarray]:
     )
 
 
+@dataclass
+class _VariantAccumulator:
+    """Per-post-processing-variant outputs collected during a shared GPU forward."""
+
+    records: list[ShapeEvalRecord] = field(default_factory=list)
+    saved_ids: list[str] = field(default_factory=list)
+    saved_planes: list[np.ndarray] = field(default_factory=list)
+    post_cpu_sum_s: float = 0.0
+    eval_cpu_sum_s: float = 0.0
+    total_clusters: int = 0
+
+
 def evaluate_dense_checkpoint(
     checkpoint_path: str | Path,
     dataset_path: str | Path,
@@ -342,10 +399,63 @@ def evaluate_dense_checkpoint(
     show_progress: bool = True,
 ) -> AdapterRunResult:
     """Run batched GPU inference + (optionally overlapped parallel CPU) postprocess & eval."""
+    return evaluate_dense_checkpoint_multi(
+        checkpoint_path,
+        dataset_path,
+        post_configs=[post_config],
+        eval_kwargs=eval_kwargs,
+        device_str=device_str,
+        batch_size=batch_size,
+        workers=workers,
+        amp_mode=amp_mode,
+        allow_tf32=allow_tf32,
+        max_shapes=max_shapes,
+        save_predictions=save_predictions,
+        show_progress=show_progress,
+    )[0]
+
+
+def evaluate_dense_checkpoint_multi(
+    checkpoint_path: str | Path,
+    dataset_path: str | Path,
+    *,
+    post_configs: Sequence[PostprocessConfig],
+    eval_kwargs: dict[str, Any],
+    device_str: str = "auto",
+    batch_size: int = 64,
+    workers: int = 0,
+    amp_mode: str = "none",
+    allow_tf32: bool = False,
+    max_shapes: int | None = None,
+    save_predictions: bool = False,
+    show_progress: bool = True,
+) -> list[AdapterRunResult]:
+    """ONE GPU forward per batch, every post-processing variant applied on the same outputs.
+
+    The confidence-filtered candidates of each batch (compact: only ``conf > threshold``) are
+    consolidated and scored once per entry of ``post_configs`` and then discarded, so memory
+    stays flat regardless of the number of variants. All variants must share the same
+    ``conf_threshold`` (it defines which candidates leave the GPU). Returns one
+    ``AdapterRunResult`` per variant, in the order of ``post_configs``; the GPU cost fields
+    (forward, filter/transfer, VRAM, wall) describe the single shared forward.
+    """
     from src.model.LightningSymmetryModel import LightningSymmetryModel
 
+    if not post_configs:
+        raise ValueError("post_configs must contain at least one PostprocessConfig.")
+    conf_thresholds = {float(c.conf_threshold) for c in post_configs}
+    if len(conf_thresholds) != 1:
+        raise ValueError(
+            "All post-processing variants must share conf_threshold "
+            f"(got {sorted(conf_thresholds)}); it decides which candidates leave the GPU."
+        )
+    conf_thresh = conf_thresholds.pop()
+    n_var = len(post_configs)
+
     device = resolve_device(device_str)
-    gpu_name = torch.cuda.get_device_name(device) if device.type == "cuda" else None
+    gpu_name = None
+    if device.type == "cuda":
+        gpu_name = torch.cuda.get_device_name(device) or detect_gpu_name(device.index or 0)
 
     if device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = allow_tf32
@@ -365,23 +475,19 @@ def evaluate_dense_checkpoint(
     if amp_mode not in ("none", "fp16", "bf16"):
         raise ValueError(f"Unsupported amp_mode={amp_mode!r}; use 'none', 'fp16', or 'bf16'.")
 
-    post_kwargs = post_config.to_dict()
-    conf_thresh = float(post_config.conf_threshold)
+    post_kwargs_list = [c.to_dict() for c in post_configs]
+    need_slots = any(c.mode == "slot_agg_nms" for c in post_configs)
 
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
-    records: list[ShapeEvalRecord] = []
-    saved_ids: list[str] = []
-    saved_planes: list[np.ndarray] = []
+    accs = [_VariantAccumulator() for _ in range(n_var)]
 
     io_h5_s = 0.0
     gpu_forward_s = 0.0
     gpu_filter_transfer_s = 0.0
-    post_cpu_sum_s = 0.0
-    eval_cpu_sum_s = 0.0
     total_candidates = 0
-    total_clusters = 0
+    n_shapes_done = 0
 
     wall_t0 = time.perf_counter()
 
@@ -398,21 +504,22 @@ def evaluate_dense_checkpoint(
             if effective_workers > 0
             else None
         )
-        in_flight: deque[Future] = deque()
+        in_flight: deque[tuple[int, Future]] = deque()
         max_in_flight = max(2, effective_workers * 3) if effective_workers > 0 else 0
 
         def _consume_chunk_results(
-            chunk_results: list[tuple[ShapeEvalRecord, np.ndarray | None, float, float, int]]
+            vi: int,
+            chunk_results: list[tuple[ShapeEvalRecord, np.ndarray | None, float, float, int]],
         ) -> None:
-            nonlocal post_cpu_sum_s, eval_cpu_sum_s, total_clusters
+            acc = accs[vi]
             for rec, planes_out, p_s, e_s, n_cl in chunk_results:
-                records.append(rec)
-                post_cpu_sum_s += p_s
-                eval_cpu_sum_s += e_s
-                total_clusters += n_cl
+                acc.records.append(rec)
+                acc.post_cpu_sum_s += p_s
+                acc.eval_cpu_sum_s += e_s
+                acc.total_clusters += n_cl
                 if save_predictions:
-                    saved_ids.append(rec.shape_id)
-                    saved_planes.append(
+                    acc.saved_ids.append(rec.shape_id)
+                    acc.saved_planes.append(
                         planes_out
                         if planes_out is not None
                         else np.empty((0, 7), dtype=np.float32)
@@ -430,7 +537,9 @@ def evaluate_dense_checkpoint(
                 for batch_ids, cats, perts, pts_list, gt_list, b_io_s in iterator:
                     io_h5_s += b_io_s
                     b_size = len(batch_ids)
-                    batch_payloads: list[Any] = [None] * b_size
+                    n_shapes_done += b_size
+                    # Compact per-shape raw candidates (conf > threshold): (norm, conf, cent, slots)
+                    batch_cands: list[Any] = [None] * b_size
 
                     for indices, pts_np_batch in _stack_point_batches(pts_list):
                         pts_t = (
@@ -459,7 +568,6 @@ def evaluate_dense_checkpoint(
                         # Filter high-confidence candidates on GPU before host transfer
                         t_flt = time.perf_counter()
                         m_slots = int(pred_n.shape[2])
-                        need_slots = post_config.mode == "slot_agg_nms"
                         for local_b, orig_b in enumerate(indices):
                             c_flat = pred_c[local_b].reshape(-1)
                             valid_idx = torch.nonzero(
@@ -508,41 +616,52 @@ def evaluate_dense_checkpoint(
                                     if need_slots
                                     else None
                                 )
-
-                            batch_payloads[orig_b] = (
-                                batch_ids[orig_b],
-                                cats[orig_b],
-                                perts[orig_b],
-                                pts_list[orig_b],
-                                gt_list[orig_b],
-                                v_norm,
-                                v_conf,
-                                v_cent,
-                                post_kwargs,
-                                eval_kwargs,
-                                save_predictions,
-                                v_slots,
-                            )
+                            batch_cands[orig_b] = (v_norm, v_conf, v_cent, v_slots)
                         gpu_filter_transfer_s += time.perf_counter() - t_flt
 
-                    if executor is None:
-                        for payload in batch_payloads:
-                            _consume_chunk_results([process_dense_shape_task(payload)])
-                    else:
-                        # Split batch across workers so heavy shapes don't bottleneck one worker
-                        chunk_size = max(
-                            1, min(8, math.ceil(len(batch_payloads) / effective_workers))
-                        )
-                        for c_start in range(0, len(batch_payloads), chunk_size):
-                            chunk = batch_payloads[c_start : c_start + chunk_size]
-                            in_flight.append(
-                                executor.submit(process_dense_chunk_task, chunk)
+                    # Every variant consumes the SAME candidates (no second forward).
+                    for vi in range(n_var):
+                        batch_payloads = [
+                            (
+                                batch_ids[i],
+                                cats[i],
+                                perts[i],
+                                pts_list[i],
+                                gt_list[i],
+                                batch_cands[i][0],
+                                batch_cands[i][1],
+                                batch_cands[i][2],
+                                post_kwargs_list[vi],
+                                eval_kwargs,
+                                save_predictions,
+                                batch_cands[i][3],
                             )
-                            while len(in_flight) >= max_in_flight:
-                                _consume_chunk_results(in_flight.popleft().result())
+                            for i in range(b_size)
+                        ]
+                        if executor is None:
+                            for payload in batch_payloads:
+                                _consume_chunk_results(
+                                    vi, [process_dense_shape_task(payload)]
+                                )
+                        else:
+                            # Split batch across workers so heavy shapes don't bottleneck one worker
+                            chunk_size = max(
+                                1,
+                                min(8, math.ceil(len(batch_payloads) / effective_workers)),
+                            )
+                            for c_start in range(0, len(batch_payloads), chunk_size):
+                                chunk = batch_payloads[c_start : c_start + chunk_size]
+                                in_flight.append(
+                                    (vi, executor.submit(process_dense_chunk_task, chunk))
+                                )
+                                while len(in_flight) >= max_in_flight:
+                                    done_vi, fut = in_flight.popleft()
+                                    _consume_chunk_results(done_vi, fut.result())
+                    del batch_cands
 
             while in_flight:
-                _consume_chunk_results(in_flight.popleft().result())
+                done_vi, fut = in_flight.popleft()
+                _consume_chunk_results(done_vi, fut.result())
         finally:
             if executor is not None:
                 executor.shutdown(wait=True)
@@ -553,28 +672,34 @@ def evaluate_dense_checkpoint(
         if device.type == "cuda"
         else None
     )
-    n_done = len(records)
 
-    return AdapterRunResult(
-        records=records,
-        model_type="dense",
-        hparams=hparams,
-        num_params_total=num_params_total,
-        num_params_trainable=num_params_trainable,
-        peak_vram_gb=peak_vram_gb,
-        device=str(device),
-        gpu_name=gpu_name,
-        io_h5_s=io_h5_s,
-        gpu_forward_s=gpu_forward_s,
-        gpu_filter_transfer_s=gpu_filter_transfer_s,
-        postprocess_cpu_sum_s=post_cpu_sum_s,
-        metrics_cpu_sum_s=eval_cpu_sum_s,
-        total_wall_s=total_wall_s,
-        avg_candidates_above_thresh=(total_candidates / n_done) if n_done else 0.0,
-        avg_clusters_per_shape=(total_clusters / n_done) if n_done else 0.0,
-        saved_shape_ids=saved_ids,
-        saved_planes=saved_planes,
-    )
+    return [
+        AdapterRunResult(
+            records=acc.records,
+            model_type="dense",
+            hparams=hparams,
+            num_params_total=num_params_total,
+            num_params_trainable=num_params_trainable,
+            peak_vram_gb=peak_vram_gb,
+            device=str(device),
+            gpu_name=gpu_name,
+            io_h5_s=io_h5_s,
+            gpu_forward_s=gpu_forward_s,
+            gpu_filter_transfer_s=gpu_filter_transfer_s,
+            postprocess_cpu_sum_s=acc.post_cpu_sum_s,
+            metrics_cpu_sum_s=acc.eval_cpu_sum_s,
+            total_wall_s=total_wall_s,
+            avg_candidates_above_thresh=(
+                (total_candidates / n_shapes_done) if n_shapes_done else 0.0
+            ),
+            avg_clusters_per_shape=(
+                (acc.total_clusters / len(acc.records)) if acc.records else 0.0
+            ),
+            saved_shape_ids=acc.saved_ids,
+            saved_planes=acc.saved_planes,
+        )
+        for acc in accs
+    ]
 
 
 def evaluate_pointnet_global_checkpoint(
@@ -594,7 +719,9 @@ def evaluate_pointnet_global_checkpoint(
     from src.model.LightningSantelicesPointNet import LightningSantelicesPointNet
 
     device = resolve_device(device_str)
-    gpu_name = torch.cuda.get_device_name(device) if device.type == "cuda" else None
+    gpu_name = None
+    if device.type == "cuda":
+        gpu_name = torch.cuda.get_device_name(device) or detect_gpu_name(device.index or 0)
 
     if device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = allow_tf32
