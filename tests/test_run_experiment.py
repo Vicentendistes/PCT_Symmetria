@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import torch
 import yaml
+from lightning.pytorch.callbacks import Callback
 
 from scripts.run_experiment import (
     _instantiate_from_spec,
@@ -468,3 +469,70 @@ def test_init_from_checkpoint_loads_weights_only_and_yields_to_resume(tmp_path: 
     ft_meta2 = json.loads((ft_run_dir / "run_meta.json").read_text(encoding="utf-8"))
     assert ft_meta2["resumed_from"] is not None and str(ft_run_dir) in ft_meta2["resumed_from"]
     assert ft_meta2["init_from_checkpoint"] is None
+
+
+class _InterruptAtBatch(Callback):
+    """Raise KeyboardInterrupt mid-epoch (what SIGINT/SIGTERM does inside `trainer.fit()`)."""
+
+    def __init__(self, epoch: int = 1, batch_idx: int = 0) -> None:
+        self.epoch = int(epoch)
+        self.batch_idx = int(batch_idx)
+
+    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx) -> None:
+        if trainer.current_epoch == self.epoch and batch_idx == self.batch_idx:
+            raise KeyboardInterrupt("simulated /stop (SIGINT)")
+
+
+def test_interrupted_fit_is_not_evaluated_synced_or_marked_finished(tmp_path: Path, monkeypatch):
+    """Lightning swallows KeyboardInterrupt in fit(); the runner must still stop as 'interrupted' (rc=130)."""
+    import scripts.run_experiment as rx
+
+    ds_dir = _create_tiny_h5_dataset(tmp_path / "data_src" / "Tiny-Sym")
+    cfg_path = _write_tiny_config(tmp_path / "tiny.yaml", ds_dir)
+    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    cfg["trainer"]["max_epochs"] = 3
+    cfg["trainer"]["callbacks"].append(
+        {"class_path": f"{__name__}._InterruptAtBatch", "init_args": {"epoch": 1, "batch_idx": 0}}
+    )
+    cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+
+    eval_calls: list[object] = []
+    sync_calls: list[object] = []
+    monkeypatch.setattr(rx, "run_post_train_evaluations", lambda *a, **k: eval_calls.append((a, k)))
+    monkeypatch.setattr(rx, "sync_run_with_failover", lambda *a, **k: sync_calls.append((a, k)) or (True, "x", []))
+
+    run_dir = tmp_path / "runs" / "int_exp" / "seed_5"
+    hub_dir = tmp_path / "local_hub"
+    args = build_parser().parse_args(
+        [
+            "--exp-id", "int_exp",
+            "--seed", "5",
+            "--config", str(cfg_path),
+            "--gpu", "-1",
+            "--accelerator", "cpu",
+            "--dataset", "Tiny-Sym",
+            "--data-root", str(tmp_path / "data_src"),
+            "--cache-dir", str(tmp_path / "cache"),
+            "--run-dir", str(run_dir),
+            "--hub-primary", f"{short_hostname()}:{hub_dir}",
+            "--hub-secondary", "",
+            "--min-free-gb", "0.01",
+            "--max-epochs", "3",
+            "--backup-interval-min", "0",
+        ]
+    )
+    rc = run_experiment(args)
+
+    assert rc == 130
+    status = json.loads((run_dir / "status.json").read_text(encoding="utf-8"))
+    meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    assert status["state"] == "interrupted"
+    assert not status["hub_synced"]
+    assert not meta["hub_synced"]
+    assert meta["end_utc"] is not None
+    # Epoch 0 completed -> last.ckpt (resume point) must survive untouched
+    assert (run_dir / "checkpoints" / "last.ckpt").is_file()
+    assert (run_dir / "checkpoints" / "best.ckpt").is_file()
+    assert eval_calls == [] and sync_calls == []
+    assert not hub_dir.exists()
+    assert not (run_dir / "eval").exists()

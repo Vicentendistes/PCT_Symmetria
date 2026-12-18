@@ -1248,6 +1248,12 @@ def run_experiment(args: argparse.Namespace) -> int:
             ckpt_path=str(resume_ckpt) if resume_ckpt is not None else None,
         )
 
+        # 6b. Lightning (>=2.1) swallows KeyboardInterrupt inside `trainer.fit()` (graceful shutdown) and
+        # returns normally without re-raising. Without this guard an interrupted run (/stop -> SIGINT/SIGTERM)
+        # would be evaluated, marked "finished", synced to the hub and have its `last.ckpt` deleted.
+        if getattr(trainer, "interrupted", False):
+            raise KeyboardInterrupt("trainer.interrupted=True (SIGINT/SIGTERM durante fit); run incompleto")
+
         # Choose best checkpoint for evaluation
         best_ckpt = Path(ckpt_callback.best_model_path) if ckpt_callback.best_model_path else (ckpt_dir / "best.ckpt")
         if not best_ckpt.is_file():
