@@ -1005,6 +1005,9 @@ def run_post_train_evaluations(
             postprocess,
             "--cluster-rep",
             cluster_rep,
+            # Shared RELELA nodes: never use `--workers auto` (saturated/dropped relela-03 on 2026-12-18); cap at 4.
+            "--workers",
+            "4",
             "--save-predictions",
             "--save-per-shape",
             "--quiet",
