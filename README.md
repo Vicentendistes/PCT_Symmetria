@@ -43,27 +43,28 @@ conda activate symclean
 pip install -r requirements.txt
 ```
 
-### 4. Ejecución Segura y Sanity Check
-Siempre usa `tmux` para evitar que el proceso muera si se corta tu conexión SSH o el túnel.
+### 4. Ejecución segura
+Siempre usa `tmux` para evitar que el proceso muera si se corta la conexión SSH.
 
 ```bash
-# Iniciar una sesión segura
-tmux new -s entrenamiento_m1
-
-# Asegúrate de activar el entorno dentro de tmux
+tmux new -s paper
 conda activate symclean
-
-# Ejecutar prueba de vida (1 solo batch) para confirmar GPUs y Tensores
-python main.py --config configs/easy/pct_m1.yaml --fast_dev_run True
 ```
-*(Nota: Para salir de tmux dejándolo correr de fondo presiona `Ctrl+B` y luego `D`. Para volver a entrar usa `tmux attach -t entrenamiento_m1`).*
+*(Para salir dejándolo correr: `Ctrl+B` y luego `D`. Para volver: `tmux attach -t paper`).*
 
-### 4. Entrenamiento
+### 5. Entrenamiento (rama `paper`)
 ```bash
-python main.py fit --config <PATH/TO/CONFIG>
+python -u scripts/run_experiment.py --exp-id <EXP_ID> --seed <SEED> \
+  --config configs/paper/core/<CONFIG>.yaml --gpu <GPU> \
+  --dataset Symmetria-Hard-100k-preproc --run-dir <RUN_DIR>
+```
+Agrega `--dry-run` para validar config, dataset y trazabilidad sin entrenar.
+`model.encoder_pooling` (`weighted | max | mean`) es opcional: si se omite, cada encoder usa su pooling nativo.
+
+### 6. Evaluación
+```bash
+python -m src.metrics.evaluate --dataset <test.h5> --checkpoint <best.ckpt> --output-dir <OUT>
 ```
 
-### 5. Evaluación
-```bash
-python -m src.metrics.official_eval
-```
+Los entrypoints previos a la rama `paper` (`main.py`, `main_pointnet.py`) y los resultados de la tesis
+se archivaron fuera del repositorio; siguen disponibles en el historial de git.
