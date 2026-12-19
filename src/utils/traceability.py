@@ -110,8 +110,17 @@ def _as_float(value: Any) -> float | None:
 
 # Hyper-parameters that define the training protocol of an init checkpoint. Thesis checkpoints
 # predate ``cent_mode``/``head_type``: absent keys mean the LightningSymmetryModel defaults.
-_PROTOCOL_HPARAMS = ("encoder_type", "num_oa_layers", "w_rsd", "use_conf_logits", "head_type", "cent_mode")
-_PROTOCOL_DEFAULTS = {"head_type": "dense", "cent_mode": "origin"}
+_PROTOCOL_HPARAMS = (
+    "encoder_type",
+    "num_oa_layers",
+    "w_rsd",
+    "use_conf_logits",
+    "head_type",
+    "cent_mode",
+    "encoder_pooling",
+)
+# "native" = the encoder's own pooling (PCT family: weighted, PointNet: max).
+_PROTOCOL_DEFAULTS = {"head_type": "dense", "cent_mode": "origin", "encoder_pooling": "native"}
 
 
 def _describe_protocol(hparams: dict[str, Any], ckpt_path: Path) -> str | None:

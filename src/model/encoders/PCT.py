@@ -2,29 +2,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.model.encoders.pooling import (  # noqa: F401  (re-export for backwards compatibility)
+    SpatiallyWeightedPooling,
+    build_weighted_pooling,
+    global_pool,
+    validate_pooling,
+)
 from src.model.encoders.types import EncoderOutput
-
-class SpatiallyWeightedPooling(nn.Module):
-    """
-    Spatially Weighted Pooling Module.
-    Aprende a darle una ponderación (score) a cada punto de la nube
-    para crear un vector global más representativo que un simple Max Pooling.
-    """
-    def __init__(self, channels):
-        super(SpatiallyWeightedPooling, self).__init__()
-        self.mlp = nn.Sequential(
-            nn.Conv1d(channels, channels // 2, 1),
-            nn.BatchNorm1d(channels // 2),
-            nn.ReLU(),
-            nn.Conv1d(channels // 2, 1, 1)
-        )
-
-    def forward(self, x):
-        # x shape: (B, channels, N)
-        scores = self.mlp(x) # (B, 1, N)
-        weights = F.softmax(scores, dim=2) # (B, 1, N)
-        global_feat = torch.sum(x * weights, dim=2) # (B, channels)
-        return global_feat, weights
 
 
 class OA(nn.Module):
@@ -66,10 +50,11 @@ class PCT(nn.Module):
     PCT Encoder puro. Extrae características densas (Point-wise + Global).
     No realiza predicciones de simetría.
     """
-    def __init__(self, input_channels=3, hidden_dim=128, num_oa_layers=4):
+    def __init__(self, input_channels=3, hidden_dim=128, num_oa_layers=4, pooling: str = "weighted"):
         super().__init__()
 
         self.hidden_dim = hidden_dim
+        self.pooling = validate_pooling(pooling)
 
         # 1. Input Embedding
         self.conv1 = nn.Conv1d(input_channels, 64, kernel_size=1)
@@ -80,8 +65,8 @@ class PCT(nn.Module):
         # 2. Transformer Dinámico (Offset Attention)
         self.oa_layers = nn.ModuleList([OA(hidden_dim) for _ in range(num_oa_layers)])
 
-        # 3. Spatially Weighted Pooling
-        self.sw_pooling = SpatiallyWeightedPooling(hidden_dim)
+        # 3. Global pooling (native: Spatially Weighted Pooling)
+        self.sw_pooling = build_weighted_pooling(self.pooling, hidden_dim)
 
         # La dimensión de salida será (hidden_dim * 2) porque concatenamos local y global
         self.point_dim = hidden_dim
@@ -100,7 +85,7 @@ class PCT(nn.Module):
         point_features = x  # (B, hidden_dim, N)
 
         # --- Etapa 3: Global Feature Extraction ---
-        global_feature, _ = self.sw_pooling(point_features)
+        global_feature = global_pool(point_features, self.pooling, self.sw_pooling)
         return EncoderOutput(
             point_features=point_features,
             global_feature=global_feature,

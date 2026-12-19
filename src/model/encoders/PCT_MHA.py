@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.model.encoders.PCT import SpatiallyWeightedPooling
+from src.model.encoders.pooling import build_weighted_pooling, global_pool, validate_pooling
 from src.model.encoders.types import EncoderOutput
 
 
@@ -156,9 +156,11 @@ class PCT_MHA(nn.Module):
         residual_scale: float = 1.0,
         ffn_ratio: int = 4,
         use_sdpa: bool = True,
+        pooling: str = "weighted",
     ) -> None:
         super().__init__()
         self.hidden_dim = hidden_dim
+        self.pooling = validate_pooling(pooling)
         self.point_dim = hidden_dim
         self.global_dim = hidden_dim
         self.output_dim = hidden_dim * 2
@@ -187,7 +189,7 @@ class PCT_MHA(nn.Module):
             ]
         )
 
-        self.sw_pooling = SpatiallyWeightedPooling(hidden_dim)
+        self.sw_pooling = build_weighted_pooling(self.pooling, hidden_dim)
 
     def encode(self, x: torch.Tensor) -> EncoderOutput:
         x = F.relu(self.bn1(self.conv1(x)))
@@ -197,7 +199,7 @@ class PCT_MHA(nn.Module):
             x = oa(x)
 
         point_features = x
-        global_feature, _ = self.sw_pooling(point_features)
+        global_feature = global_pool(point_features, self.pooling, self.sw_pooling)
         return EncoderOutput(
             point_features=point_features,
             global_feature=global_feature,

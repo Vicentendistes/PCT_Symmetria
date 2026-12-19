@@ -68,6 +68,7 @@ class LightningSymmetryModel(lightning.LightningModule):
         query_head_heads: int = 8,
         query_head_layers: int = 2,
         query_head_dropout: float = 0.0,
+        encoder_pooling: str | None = None,
         fused_optimizer: bool = True,
         compile_model: bool = False,
         debug_nan_grads: bool = False,
@@ -113,7 +114,10 @@ class LightningSymmetryModel(lightning.LightningModule):
             query_head_heads=query_head_heads,
             query_head_layers=query_head_layers,
             query_head_dropout=query_head_dropout,
+            encoder_pooling=encoder_pooling,
         )
+        # Record the *effective* pooling (never None) so every new checkpoint states it.
+        self.hparams["encoder_pooling"] = self.net.encoder_pooling
 
         self.loss_fn = SymPointLoss(
             w_conf=w_conf,

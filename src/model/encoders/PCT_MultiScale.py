@@ -1,7 +1,8 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from src.model.encoders.PCT import OA, SpatiallyWeightedPooling
+from src.model.encoders.PCT import OA
+from src.model.encoders.pooling import build_weighted_pooling, global_pool, validate_pooling
 from src.model.encoders.types import EncoderOutput
 
 class PCT_MultiScale(nn.Module):
@@ -10,9 +11,10 @@ class PCT_MultiScale(nn.Module):
     Concatena la salida de TODAS las capas de Offset-Attention antes del pooling
     para no perder detalles geométricos de bajo nivel.
     """
-    def __init__(self, input_channels=3, hidden_dim=128, num_oa_layers=4):
+    def __init__(self, input_channels=3, hidden_dim=128, num_oa_layers=4, pooling: str = "weighted"):
         super().__init__()
         self.hidden_dim = hidden_dim
+        self.pooling = validate_pooling(pooling)
         self.num_oa_layers = num_oa_layers
 
         self.conv1 = nn.Conv1d(input_channels, 64, kernel_size=1)
@@ -25,7 +27,7 @@ class PCT_MultiScale(nn.Module):
         # OJO AQUÍ: El Pooling ahora recibe un tensor mucho más gordo
         # Si hidden_dim=128 y num_oa_layers=4, recibirá 128 * 4 = 512 canales
         self.concat_dim = hidden_dim * num_oa_layers
-        self.sw_pooling = SpatiallyWeightedPooling(self.concat_dim)
+        self.sw_pooling = build_weighted_pooling(self.pooling, self.concat_dim)
         self.point_dim = self.concat_dim
         self.global_dim = self.concat_dim
         self.output_dim = self.concat_dim * 2
@@ -40,7 +42,7 @@ class PCT_MultiScale(nn.Module):
             oa_outputs.append(x)
 
         point_features = torch.cat(oa_outputs, dim=1)
-        global_feature, _ = self.sw_pooling(point_features)
+        global_feature = global_pool(point_features, self.pooling, self.sw_pooling)
         return EncoderOutput(
             point_features=point_features,
             global_feature=global_feature,

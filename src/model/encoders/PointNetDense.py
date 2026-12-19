@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
+from src.model.encoders.pooling import build_weighted_pooling, global_pool, validate_pooling
 from src.model.encoders.types import EncoderOutput
 
 
@@ -70,8 +71,10 @@ class DensePointNetEncoder(nn.Module):
         input_channels: int = 3,
         use_input_tnet: bool = False,
         width_scale: float = 1.0,
+        pooling: str = "max",
     ):
         super().__init__()
+        self.pooling = validate_pooling(pooling)
 
         if use_input_tnet and input_channels != 3:
             raise ValueError("Input T-Net only transforms the three XYZ channels.")
@@ -104,6 +107,8 @@ class DensePointNetEncoder(nn.Module):
             nn.BatchNorm1d(global_dim),
             nn.ReLU(),
         )
+        # Native PointNet pooling is max; weighted is only built for pooling ablations.
+        self.sw_pooling = build_weighted_pooling(self.pooling, global_dim)
 
     def encode(self, x: torch.Tensor) -> EncoderOutput:
         input_transform = None
@@ -114,7 +119,7 @@ class DensePointNetEncoder(nn.Module):
 
         local_features = self.local_mlp(x)          # (B, local_dim, N)
         deep_features = self.deep_point_mlp(local_features)  # (B, global_dim, N)
-        global_feature = deep_features.max(dim=2).values     # (B, global_dim)
+        global_feature = global_pool(deep_features, self.pooling, self.sw_pooling)  # (B, global_dim)
 
         return EncoderOutput(
             point_features=local_features,

@@ -44,6 +44,7 @@ class DenseSymmetryNet(nn.Module):
         query_head_heads: int = 8,
         query_head_layers: int = 2,
         query_head_dropout: float = 0.0,
+        encoder_pooling: str | None = None,
     ) -> None:
         super().__init__()
         if head_type not in VALID_HEAD_TYPES:
@@ -56,6 +57,9 @@ class DenseSymmetryNet(nn.Module):
         self.use_conf_logits = use_conf_logits
         self.head_type = head_type
         self.encoder_returns_transform = False
+        # None -> each encoder keeps its native pooling (PCT family: weighted, PointNet: max),
+        # so thesis checkpoints (no `encoder_pooling` hparam) rebuild the exact same network.
+        enc_kwargs = {} if encoder_pooling is None else {"pooling": encoder_pooling}
 
         # ==========================================
         # 1. ENCODER SELECTION
@@ -63,20 +67,20 @@ class DenseSymmetryNet(nn.Module):
         if encoder_type == "PCT":
             from src.model.encoders.PCT import PCT
 
-            self.encoder = PCT(input_channels, hidden_dim, num_oa_layers)
+            self.encoder = PCT(input_channels, hidden_dim, num_oa_layers, **enc_kwargs)
             self.encoder_output_dim = self.encoder.output_dim
 
         elif encoder_type == "PCT_TNet":
             from src.model.encoders.PCT_TNet import PCT_TNet
 
-            self.encoder = PCT_TNet(input_channels, hidden_dim, num_oa_layers)
+            self.encoder = PCT_TNet(input_channels, hidden_dim, num_oa_layers, **enc_kwargs)
             self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
 
         elif encoder_type == "PCT_MultiScale":
             from src.model.encoders.PCT_MultiScale import PCT_MultiScale
 
-            self.encoder = PCT_MultiScale(input_channels, hidden_dim, num_oa_layers)
+            self.encoder = PCT_MultiScale(input_channels, hidden_dim, num_oa_layers, **enc_kwargs)
             self.encoder_output_dim = self.encoder.output_dim
 
         elif encoder_type == "PCT_MHA":
@@ -96,6 +100,7 @@ class DenseSymmetryNet(nn.Module):
                 residual_scale=mha_residual_scale,
                 ffn_ratio=mha_ffn_ratio,
                 use_sdpa=mha_use_sdpa,
+                **enc_kwargs,
             )
             self.encoder_output_dim = self.encoder.output_dim
 
@@ -106,12 +111,16 @@ class DenseSymmetryNet(nn.Module):
                 input_channels=input_channels,
                 use_input_tnet=pointnet_use_input_tnet,
                 width_scale=pointnet_width_scale,
+                **enc_kwargs,
             )
             self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
 
         else:
             raise ValueError(f"Encoder '{encoder_type}' is not supported.")
+
+        # Effective pooling (resolved native default or explicit override), for traceability.
+        self.encoder_pooling = self.encoder.pooling
 
         # ==========================================
         # 2. PREDICTION HEADS
