@@ -1,0 +1,21 @@
+{
+  "exp_id": "E20_pct_mha14_rsd03",
+  "seed": 17,
+  "hostname": "relela-02",
+  "gpu_index": 1,
+  "run_id": "E20_pct_mha14_rsd03/seed_17",
+  "schema_version": 1,
+  "git_commit": "71eeab242317",
+  "git_dirty": false,
+  "gpu_name": "NVIDIA GeForce RTX 3090",
+  "num_params": 10449156,
+  "dataset_name": "Symmetria-Hard-100k-preproc",
+  "resumed_from": null,
+  "init_from_checkpoint": null,
+  "launched_by": "agent",
+  "start_utc": "2026-12-18T16:19:51Z",
+  "end_utc": "2026-12-19T14:07:14Z",
+  "total_wall_sec": 78443.5,
+  "hub_synced": false,
+  "hub_target": null
+}

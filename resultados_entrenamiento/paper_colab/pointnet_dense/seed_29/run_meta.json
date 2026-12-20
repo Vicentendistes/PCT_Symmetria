@@ -1,0 +1,21 @@
+{
+  "exp_id": "pointnet_dense",
+  "seed": 29,
+  "hostname": "b1eef871be23",
+  "gpu_index": 0,
+  "run_id": "pointnet_dense/seed_29",
+  "schema_version": 1,
+  "git_commit": "1ec8a85d7fc3",
+  "git_dirty": false,
+  "gpu_name": "cpu",
+  "num_params": 1849219,
+  "dataset_name": "Symmetria-Hard-100k-preproc",
+  "resumed_from": "/content/runs/pointnet_dense/seed_29/checkpoints/last.ckpt",
+  "init_from_checkpoint": null,
+  "launched_by": "manual",
+  "start_utc": "2026-12-18T06:00:52Z",
+  "end_utc": "2026-12-18T09:29:22Z",
+  "total_wall_sec": 12509.88,
+  "hub_synced": true,
+  "hub_target": null
+}

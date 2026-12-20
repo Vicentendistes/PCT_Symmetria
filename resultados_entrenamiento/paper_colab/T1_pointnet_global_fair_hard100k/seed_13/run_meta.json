@@ -1,0 +1,21 @@
+{
+  "dataset_name": "Symmetria-Hard-100k-preproc",
+  "end_utc": "2026-12-17T22:30:19Z",
+  "exp_id": "T1_pointnet_global_fair_hard100k",
+  "git_commit": "1ec8a85d7fc3",
+  "git_dirty": false,
+  "gpu_index": 0,
+  "gpu_name": "cpu",
+  "hostname": "c74d074cb5a5",
+  "hub_synced": true,
+  "hub_target": null,
+  "init_from_checkpoint": null,
+  "launched_by": "manual",
+  "num_params": 1767299,
+  "resumed_from": null,
+  "run_id": "T1_pointnet_global_fair_hard100k/seed_13",
+  "schema_version": 1,
+  "seed": 13,
+  "start_utc": "2026-12-17T21:20:47Z",
+  "total_wall_sec": 4172.02
+}
