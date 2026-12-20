@@ -171,6 +171,7 @@ class RunMeta:
     hub_synced: bool = False
     hub_target: str | None = None
     env: dict[str, Any] | None = None
+    dataset_fingerprint: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not self.run_id:
@@ -350,6 +351,64 @@ def _release_file_lock(handle: Any) -> None:
         handle.close()
     except OSError:
         pass
+
+
+def save_git_diff(dest: Path, repo_dir: Path = REPO_ROOT) -> None:
+    """Store uncommitted tracked changes so a run on a dirty tree stays reproducible."""
+    try:
+        diff = subprocess.run(
+            ["git", "-C", str(repo_dir), "diff", "HEAD", "--binary"],
+            capture_output=True,
+            check=True,
+            timeout=60,
+        ).stdout
+        if diff:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(diff)
+    except Exception as err:  # never block a run for bookkeeping
+        print(f"[WARN] no se pudo guardar git_diff.patch: {err}", file=sys.stderr)
+
+
+def dataset_fingerprint(dataset_dir: Path) -> dict[str, Any] | None:
+    """Size + SHA-256 of each .h5 in the dataset folder (cached next to the data).
+
+    The hash is computed once per file version; the sidecar ``.fingerprint.json`` is
+    keyed by (size, mtime_ns), so later runs only stat the files. Best effort: any error
+    returns None and the run continues.
+    """
+    import hashlib
+
+    try:
+        sidecar = dataset_dir / ".fingerprint.json"
+        try:
+            cached = json.loads(sidecar.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cached = {}
+        files: dict[str, Any] = {}
+        changed = False
+        for path in sorted(dataset_dir.glob("*.h5")):
+            st = path.stat()
+            prev = cached.get(path.name) or {}
+            if prev.get("size") == st.st_size and prev.get("mtime_ns") == st.st_mtime_ns and prev.get("sha256"):
+                files[path.name] = prev
+                continue
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(8 << 20), b""):
+                    digest.update(chunk)
+            files[path.name] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": digest.hexdigest()}
+            changed = True
+        if not files:
+            return None
+        if changed:
+            try:
+                atomic_write_json(sidecar, files)
+            except OSError:
+                pass  # read-only dataset folder: recompute next time
+        return {name: {"size": v["size"], "sha256": v["sha256"]} for name, v in files.items()}
+    except Exception as err:
+        print(f"[WARN] no se pudo calcular la huella del dataset: {err}", file=sys.stderr)
+        return None
 
 
 def _expected_h5_files(src_dir: Path) -> dict[str, int]:
@@ -1183,6 +1242,8 @@ def run_experiment(args: argparse.Namespace) -> int:
     run_dir.mkdir(parents=True, exist_ok=True)
     tmux_session = _detect_tmux_session(args.exp_id, args.seed)
     git_commit, git_dirty = get_git_info()
+    if git_dirty:
+        save_git_diff(run_dir / "git_diff.patch")
 
     hub_endpoints: list[tuple[str, str]] = []
     if not args.skip_hub_sync:
@@ -1261,6 +1322,7 @@ def run_experiment(args: argparse.Namespace) -> int:
         # Always disambiguated (``ShapeNet_Symmetry_850-folds/fold_0``), also for local folders
         # that bypass the cache (the fine-tuning folds are passed as local paths).
         meta.dataset_name = dataset_cache_key(args.dataset)
+        meta.dataset_fingerprint = dataset_fingerprint(local_dataset_dir)
         if used_cache:
             # Hold shared lock while reading cache so sibling runs don't delete it
             cache_read_lock = _acquire_file_lock(

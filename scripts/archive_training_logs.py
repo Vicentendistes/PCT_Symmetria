@@ -9,6 +9,7 @@ reconstruir y auditar el entrenamiento:
 - ``run_meta.json``        host, GPU, commit, semilla, tiempos
 - ``status.json``          estado final de la corrida
 - ``SHA256SUMS``           huellas de los checkpoints (que NO se versionan)
+- ``git_diff.patch``       cambios sin commit si la corrida se lanzo con el arbol sucio
 
 Destino: ``resultados_entrenamiento/<raiz>/<exp>/seed_<n>/``. Los ``.log``,
 checkpoints y predicciones no se copian. Es idempotente: solo reescribe si el
@@ -27,7 +28,7 @@ import shutil
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-KEEP = ("metrics.csv", "config_resolved.yaml", "run_meta.json", "status.json", "SHA256SUMS")
+KEEP = ("metrics.csv", "config_resolved.yaml", "run_meta.json", "status.json", "SHA256SUMS", "git_diff.patch")
 SKIP_DIRS = {"eval", "checkpoints", ".recovery_staging"}
 DEFAULT_ROOTS = ("paper_relela", "paper_colab")
 MAX_BYTES = 2_000_000  # salvaguarda: nada pesado entra a git
