@@ -297,14 +297,43 @@ class LightningSymmetryModel(lightning.LightningModule):
             diagnostic_context=lambda: self._loss_diagnostic_context(batch, step_tag),
         )
 
+        # Epoch mean for both stages (train used to be the last step's value).
         self.log(
             f"{step_tag}_loss",
             loss,
             prog_bar=True,
+            on_step=False,
+            on_epoch=True,
             batch_size=points.shape[0],
             sync_dist=True,
         )
+        components = getattr(self.loss_fn, "last_components", None)
+        if step_tag in ("train", "val") and components:
+            for name, value in components.items():
+                self.log(
+                    f"{step_tag}_loss_{name}",
+                    value,
+                    on_step=False,
+                    on_epoch=True,
+                    batch_size=points.shape[0],
+                    sync_dist=True,
+                )
         return loss
+
+    def on_before_optimizer_step(self, optimizer) -> None:
+        # Global gradient L2 norm before clipping (Lightning unscales AMP grads before this hook).
+        grads = [p.grad.detach() for p in self.parameters() if p.grad is not None]
+        if not grads:
+            return
+        norm = torch.linalg.vector_norm(
+            torch.stack([torch.linalg.vector_norm(g.float()) for g in grads])
+        )
+        if torch.isfinite(norm):
+            self.log("grad_norm", norm, on_step=False, on_epoch=True)
+            self.log("grad_norm_max", norm, on_step=False, on_epoch=True, reduce_fx="max")
+        else:
+            # AMP overflow step (skipped by the GradScaler): count it instead of poisoning the mean.
+            self.log("amp_nonfinite_steps", 1.0, on_step=False, on_epoch=True, reduce_fx="sum")
 
     def training_step(self, batch, batch_idx):
         return self._step(batch, "train")

@@ -183,6 +183,8 @@ class SymPointLoss(nn.Module):
         """
         B, N_pred, M, _ = pred_normals.shape
         dev = pred_normals.device
+        # Detached per-term batch means of the last call (for logging only).
+        self.last_components: dict[str, torch.Tensor] | None = None
 
         if gt_centers is None:
             gt_centers = torch.zeros((B, 3), device=dev, dtype=torch.float32)
@@ -228,6 +230,7 @@ class SymPointLoss(nn.Module):
             if K_max == 0:
                 zeros_target = torch.zeros_like(pc)
                 loss_conf = self._confidence_loss_none(pc, zeros_target).mean()
+                self.last_components = {"conf": loss_conf.detach()}
                 return self.w_conf * loss_conf
 
             G_n_norm = F.normalize(G_pad[..., 0:3], dim=-1, eps=1e-8)  # (B, K_max, 3)
@@ -374,6 +377,13 @@ class SymPointLoss(nn.Module):
             else:
                 loss_rsd_per_b = torch.zeros_like(loss_conf_per_b)
 
+            # Unweighted terms, averaged over the batch like the total.
+            self.last_components = {
+                "conf": loss_conf_per_b.detach().mean(),
+                "vec": loss_vec_per_b.detach().mean(),
+                "cent": loss_cent_per_b.detach().mean(),
+                "rsd": loss_rsd_per_b.detach().mean(),
+            }
             total_per_b = (
                 self.w_conf * loss_conf_per_b
                 + self.w_vec * loss_vec_per_b

@@ -69,7 +69,20 @@ METRICS_CSV_FIELDS = [
     "epoch_sec",
     "it_per_sec",
     "peak_vram_gb",
+    "train_loss_conf",
+    "train_loss_vec",
+    "train_loss_cent",
+    "train_loss_rsd",
+    "val_loss_conf",
+    "val_loss_vec",
+    "val_loss_cent",
+    "val_loss_rsd",
+    "grad_norm",
+    "grad_norm_max",
+    "amp_nonfinite_steps",
 ]
+# Optional per-epoch metrics copied from trainer.callback_metrics when present.
+EXTRA_METRIC_KEYS = METRICS_CSV_FIELDS[7:]
 
 
 def utc_now_iso() -> str:
@@ -157,6 +170,7 @@ class RunMeta:
     total_wall_sec: float | None = None
     hub_synced: bool = False
     hub_target: str | None = None
+    env: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not self.run_id:
@@ -810,14 +824,42 @@ def resolve_training_config(
     return cfg
 
 
+def collect_env_versions() -> dict[str, Any]:
+    """Library/driver versions that affect numerics, recorded in run_meta.json."""
+    import platform
+
+    env: dict[str, Any] = {"python": platform.python_version()}
+    try:
+        import torch
+
+        env["torch"] = torch.__version__
+        env["cuda"] = torch.version.cuda
+        env["cudnn"] = torch.backends.cudnn.version() if torch.backends.cudnn.is_available() else None
+    except Exception:
+        pass
+    for mod in ("lightning", "numpy"):
+        try:
+            env[mod] = __import__(mod).__version__
+        except Exception:
+            pass
+    return env
+
+
 def append_metrics_row(csv_path: Path, row: dict[str, Any]) -> None:
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     need_header = not csv_path.is_file() or csv_path.stat().st_size == 0
+    fieldnames = METRICS_CSV_FIELDS
+    if not need_header:
+        # Resumed runs keep the header they were started with (older runs: 7 columns).
+        with csv_path.open("r", encoding="utf-8", newline="") as handle:
+            existing = next(csv.reader(handle), None)
+        if existing:
+            fieldnames = existing
     with csv_path.open("a", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=METRICS_CSV_FIELDS)
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
         if need_header:
             writer.writeheader()
-        writer.writerow({k: row.get(k, "") for k in METRICS_CSV_FIELDS})
+        writer.writerow({k: row.get(k, "") for k in fieldnames})
 
 
 def build_monitor_callback(
@@ -844,6 +886,7 @@ def build_monitor_callback(
             self._backup_proc: subprocess.Popen | None = None
             self._epoch_durations: list[float] = []
             self._last_train_loss: float | None = None
+            self._pending_row: dict[str, Any] | None = None
 
         def _flush_status(self, trainer: lightning.Trainer) -> None:
             status.epoch = int(trainer.current_epoch)
@@ -928,19 +971,34 @@ def build_monitor_callback(
             status.eta_sec = round(rem_epochs * avg_ep, 1)
 
             self._flush_status(trainer)
-            append_metrics_row(
-                run_dir / "metrics.csv",
-                {
-                    "epoch": int(trainer.current_epoch),
-                    "train_loss": status.train_loss if status.train_loss is not None else "",
-                    "val_loss": status.val_loss if status.val_loss is not None else "",
-                    "lr": f"{lr_val:.8g}" if lr_val is not None else "",
-                    "epoch_sec": status.epoch_sec,
-                    "it_per_sec": status.it_per_sec if status.it_per_sec is not None else "",
-                    "peak_vram_gb": status.peak_vram_gb if status.peak_vram_gb is not None else "",
-                },
-            )
+            # The row is written in on_train_epoch_end: Lightning runs validation *before* it
+            # aggregates the training epoch, so epoch-mean train metrics are not ready here.
+            self._pending_row = {
+                "epoch": int(trainer.current_epoch),
+                "val_loss": status.val_loss if status.val_loss is not None else "",
+                "lr": f"{lr_val:.8g}" if lr_val is not None else "",
+                "epoch_sec": status.epoch_sec,
+                "it_per_sec": status.it_per_sec if status.it_per_sec is not None else "",
+                "peak_vram_gb": status.peak_vram_gb if status.peak_vram_gb is not None else "",
+            }
             self._maybe_trigger_backup()
+
+        def on_train_epoch_end(self, trainer: lightning.Trainer, pl_module: lightning.LightningModule) -> None:
+            row = self._pending_row or {"epoch": int(trainer.current_epoch)}
+            self._pending_row = None
+            metrics = trainer.callback_metrics
+            train_loss = metrics.get("train_loss")
+            if isinstance(train_loss, torch.Tensor) and math.isfinite(float(train_loss)):
+                status.train_loss = round(float(train_loss.detach().item()), 6)
+                self._flush_status(trainer)
+            for key in EXTRA_METRIC_KEYS:
+                value = metrics.get(key)
+                if isinstance(value, torch.Tensor):
+                    value = float(value.detach().item())
+                if isinstance(value, (int, float)) and math.isfinite(value):
+                    row[key] = f"{value:.6g}"
+            row["train_loss"] = status.train_loss if status.train_loss is not None else ""
+            append_metrics_row(run_dir / "metrics.csv", row)
 
         def _maybe_trigger_backup(self) -> None:
             if not hub_endpoints or backup_interval_sec <= 0:
@@ -1275,6 +1333,7 @@ def run_experiment(args: argparse.Namespace) -> int:
         datamodule = SymDataModule(**data_kwargs)
 
         meta.num_params = sum(p.numel() for p in model.parameters())
+        meta.env = collect_env_versions()
         atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
 
         ckpt_dir = run_dir / "checkpoints"
