@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import math
 from typing import Any, Optional
 
 import lightning
@@ -73,6 +74,8 @@ class LightningSymmetryModel(lightning.LightningModule):
         compile_model: bool = False,
         debug_nan_grads: bool = False,
         gpu_random_rotation: bool = False,
+        warmup_epochs: int = 0,
+        lr_schedule_epochs: int | None = None,
     ) -> None:
         super().__init__()
         # Defensive float casts protect against PyYAML 1.1 parsing e.g. '1e-4' as str
@@ -166,11 +169,29 @@ class LightningSymmetryModel(lightning.LightningModule):
 
         trainer = getattr(self, "_trainer", None)
         max_epochs = max(1, int(getattr(trainer, "max_epochs", 200) or 200))
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer,
-            T_max=max_epochs,
-            eta_min=1e-6,
-        )
+        warmup_epochs = int(getattr(self.hparams, "warmup_epochs", 0) or 0)
+        schedule_epochs = getattr(self.hparams, "lr_schedule_epochs", None)
+        if warmup_epochs <= 0 and schedule_epochs is None:
+            # Default path (unchanged): cosine over the trainer's max_epochs.
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer,
+                T_max=max_epochs,
+                eta_min=1e-6,
+            )
+        else:
+            # Closed-form cosine over `lr_schedule_epochs` (decoupled from max_epochs, so a
+            # truncated diagnostic run follows the same LR as the full run) times a linear
+            # per-epoch warmup: factor (e+1)/warmup for the first `warmup_epochs` epochs.
+            total = max(1, int(schedule_epochs or max_epochs))
+            floor = min(1.0, 1e-6 / float(self.lr))
+
+            def lr_factor(epoch: int) -> float:
+                progress = min(epoch, total) / total
+                cosine = floor + (1.0 - floor) * 0.5 * (1.0 + math.cos(math.pi * progress))
+                warm = min(1.0, (epoch + 1) / warmup_epochs) if warmup_epochs > 0 else 1.0
+                return warm * cosine
+
+            scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_factor)
 
         return {
             "optimizer": optimizer,

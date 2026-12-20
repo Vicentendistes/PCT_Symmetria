@@ -781,9 +781,12 @@ def resolve_training_config(
     accumulate_grad_batches: int | None = None,
     max_epochs: int | None = None,
     accelerator: str | None = None,
+    data_seed: int | None = None,
 ) -> dict[str, Any]:
     cfg = json.loads(json.dumps(raw_cfg))  # deep copy plain YAML structures
     cfg["seed_everything"] = int(seed)
+    if data_seed is not None:
+        cfg["data_seed"] = int(data_seed)
     cfg.setdefault("trainer", {})
     cfg.setdefault("model", {})
     cfg.setdefault("data", {})
@@ -1101,6 +1104,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch-size", type=int, default=None, help="Override data.batch_size")
     p.add_argument("--accumulate-grad-batches", type=int, default=None, help="Override trainer.accumulate_grad_batches")
     p.add_argument("--max-epochs", type=int, default=None, help="Override trainer.max_epochs")
+    p.add_argument(
+        "--data-seed",
+        type=int,
+        default=None,
+        help="Re-seed RNGs after model init (decouples weight init = --seed from data order/rotations)",
+    )
     p.add_argument("--accelerator", default=None, choices=["gpu", "cpu"], help="Override trainer.accelerator")
     p.add_argument("--skip-preflight", action="store_true", help="Skip live nvidia-smi pre-flight (hard blacklist still enforced)")
     p.add_argument("--skip-eval", action="store_true", help="Skip post-train unified evaluation")
@@ -1212,6 +1221,7 @@ def run_experiment(args: argparse.Namespace) -> int:
             accumulate_grad_batches=args.accumulate_grad_batches,
             max_epochs=args.max_epochs,
             accelerator=args.accelerator,
+            data_seed=args.data_seed,
         )
         atomic_write_yaml(run_dir / "config_resolved.yaml", resolved_cfg)
         meta.precision = str((resolved_cfg.get("trainer") or {}).get("precision") or "32-true")
@@ -1258,6 +1268,10 @@ def run_experiment(args: argparse.Namespace) -> int:
         model = LightningSymmetryModel(**model_kwargs)
         if init_ckpt is not None and resume_ckpt is None:
             load_weights_from_checkpoint(model, init_ckpt)
+        if resolved_cfg.get("data_seed") is not None:
+            # Weights were drawn with seed_everything; data order, augmentation and GPU
+            # rotations now follow data_seed instead.
+            lightning.seed_everything(int(resolved_cfg["data_seed"]), workers=True)
         datamodule = SymDataModule(**data_kwargs)
 
         meta.num_params = sum(p.numel() for p in model.parameters())
