@@ -89,7 +89,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--roots", nargs="+", default=list(DEFAULT_ROOTS), help="subcarpetas de logs/")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--expect-domain",
+        default="gmail.com",
+        help="dominio de la cuenta de Drive esperada (evita subir a la cuenta institucional por error)",
+    )
     args = parser.parse_args()
+
+    account = gws("drive", "about", "get", "--params", json.dumps({"fields": "user(emailAddress)"}))
+    domain = account.get("user", {}).get("emailAddress", "").rsplit("@", 1)[-1]
+    if domain != args.expect_domain:
+        raise SystemExit(f"gws esta autenticado con una cuenta @{domain}, no @{args.expect_domain}: rehacer `gws auth login`.")
 
     ckpts = [
         p
