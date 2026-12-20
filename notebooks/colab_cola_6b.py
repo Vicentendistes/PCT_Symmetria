@@ -14,6 +14,12 @@ COLA = [  # (exp_id, seed, config, dataset, checkpoint inicial o None). Mismos n
     # Para reactivarlos: subir logs/paper_colab/pointnet_dense/ a Drive y recién entonces descomentar.
     # ("pointnet_dense", 17, "configs/paper/core/pointnet_dense.yaml", HARD, None),
     # ("pointnet_dense", 29, "configs/paper/core/pointnet_dense.yaml", HARD, None),
+    # YA ENTRENADOS (2026-12-20, cola MCP `orq-a100`, ~97 CU) -> NO relanzar; no están en Drive (solo en el PC,
+    # logs/paper_colab/<exp>/seed_<n>/ con SHA256SUMS). Detalle en paper_hub/08_colab.md:
+    #   T1_pointnet_global_fair_hard100k s17, s29 · pointnet_dense s13 · T2_pct_mha_l6_global_head_hard100k s13
+    #   T1_3_png_lr_sweep_lr{1e-4,1e-3,3e-4}_ep40 s13
+    # PENDIENTE para la próxima sesión (~16 CU):
+    # ("T2_pointnet_dense_weighted_pool_hard100k", 13, "configs/paper/ablations/pointnet_dense_weighted_pool.yaml", HARD, None),
 ]
 if not COLA:
     raise SystemExit("Cola vacía: pointnet_dense s17/s29 ya están entrenados (ver comentario). Agrega jobs nuevos a COLA para usar esta celda.")
