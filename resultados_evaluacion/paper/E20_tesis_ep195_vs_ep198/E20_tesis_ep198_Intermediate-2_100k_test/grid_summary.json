@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0",
+  "single_forward": true,
+  "variants": [
+    "dbscan_mean",
+    "slot_agg_nms_mean"
+  ],
+  "headline": {
+    "dbscan_mean": {
+      "all_mAP_standard": 0.743055,
+      "filtered_mAP_standard": 0.711055,
+      "filtered_exact_match_rate": 0.594908,
+      "filtered_fp_per_shape": 1.035034,
+      "summary_json": "/home/vimunoz/carril6/eval/E20_tesis_ep198_Intermediate-2_100k_test/dbscan_mean/summary.json"
+    },
+    "slot_agg_nms_mean": {
+      "all_mAP_standard": 0.710838,
+      "filtered_mAP_standard": 0.675769,
+      "filtered_exact_match_rate": 0.551087,
+      "filtered_fp_per_shape": 1.370057,
+      "summary_json": "/home/vimunoz/carril6/eval/E20_tesis_ep198_Intermediate-2_100k_test/slot_agg_nms_mean/summary.json"
+    }
+  }
+}
