@@ -126,6 +126,12 @@ if os.environ.get("ORQ_RESUME"):
         if j["state"] == "running":
             procs[i] = PidProc(j["pid"], j["run_dir"])
     ev(f"orq reanudado; adopta {len(procs)} procesos")
+elif os.environ.get("ORQ_MODE") == "pndw":
+    # Cola 2026-12-20 (tarde): solo PND-weighted s13, sin smoke (PND solo en A100 ~38 s/ép medido).
+    PRIO = {("T2_pointnet_dense_weighted_pool_hard100k", 13)}
+    jobs = [{"exp": "T2_pointnet_dense_weighted_pool_hard100k", "seed": 13, "cfg": PNDW, "epochs": 200, "kind": "pn",
+             "state": "pending"}]
+    st["jobs"] = jobs; st["phase"] = "train"; save()
 else:
     # ---------------- smoke L6 global ----------------
     for _lr in (1e-4, 1e-3, 3e-4):

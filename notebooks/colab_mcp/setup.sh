@@ -4,7 +4,7 @@ set -e
 exec > /content/setup.log 2>&1
 echo "START $(date -u +%FT%TZ)"
 # Red de seguridad: si algo muere, la máquina se apaga igual a las 13 h.
-setsid bash -c 'sleep 46800; python3 -c "from google.colab import runtime; runtime.unassign()"' > /content/failsafe.log 2>&1 < /dev/null &
+setsid bash -c 'sleep ${FAILSAFE_S:-46800};python3 -c "from google.colab import runtime; runtime.unassign()"' > /content/failsafe.log 2>&1 < /dev/null &
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 cd /content
 if [ ! -d symmetry-detection-pct ]; then git clone -q --branch paper https://github.com/Vicentendistes/PCT_Symmetria.git symmetry-detection-pct; fi
