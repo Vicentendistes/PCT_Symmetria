@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0",
+  "single_forward": true,
+  "variants": [
+    "none",
+    "dbscan_mean",
+    "slot_agg_nms_mean"
+  ],
+  "headline": {
+    "none": {
+      "all_mAP_standard": 0.65136,
+      "filtered_mAP_standard": 0.567007,
+      "filtered_exact_match_rate": 0.001184,
+      "filtered_fp_per_shape": 6.028988,
+      "summary_json": "C:\\Users\\vicho\\AppData\\Local\\Temp\\claude\\5c259117efb3dac7\\f40b8a83-7c9f-44ac-8cea-83b8f70a18d6\\scratchpad\\l6g_audit\\valid\\none\\summary.json"
+    },
+    "dbscan_mean": {
+      "all_mAP_standard": 0.658033,
+      "filtered_mAP_standard": 0.576451,
+      "filtered_exact_match_rate": 0.421981,
+      "filtered_fp_per_shape": 1.12973,
+      "summary_json": "C:\\Users\\vicho\\AppData\\Local\\Temp\\claude\\5c259117efb3dac7\\f40b8a83-7c9f-44ac-8cea-83b8f70a18d6\\scratchpad\\l6g_audit\\valid\\dbscan_mean\\summary.json"
+    },
+    "slot_agg_nms_mean": {
+      "all_mAP_standard": 0.627397,
+      "filtered_mAP_standard": 0.538257,
+      "filtered_exact_match_rate": 0.35883,
+      "filtered_fp_per_shape": 1.292376,
+      "summary_json": "C:\\Users\\vicho\\AppData\\Local\\Temp\\claude\\5c259117efb3dac7\\f40b8a83-7c9f-44ac-8cea-83b8f70a18d6\\scratchpad\\l6g_audit\\valid\\slot_agg_nms_mean\\summary.json"
+    }
+  }
+}
