@@ -27,6 +27,7 @@ PNG = "configs/paper/core/pointnet_global_fair.yaml"
 PND = "configs/paper/core/pointnet_dense.yaml"
 L6G = "configs/paper/ablations/pct_mha_l6_global_head.yaml"
 PNDW = "configs/paper/ablations/pointnet_dense_weighted_pool.yaml"
+PNGW = "configs/paper/ablations/pointnet_global_weighted_pool.yaml"
 
 
 def lr_cfg(lr):
@@ -126,11 +127,11 @@ if os.environ.get("ORQ_RESUME"):
         if j["state"] == "running":
             procs[i] = PidProc(j["pid"], j["run_dir"])
     ev(f"orq reanudado; adopta {len(procs)} procesos")
-elif os.environ.get("ORQ_MODE") == "pndw":
-    # Cola 2026-12-20 (tarde): solo PND-weighted s13, sin smoke (PND solo en A100 ~38 s/ép medido).
-    PRIO = {("T2_pointnet_dense_weighted_pool_hard100k", 13)}
-    jobs = [{"exp": "T2_pointnet_dense_weighted_pool_hard100k", "seed": 13, "cfg": PNDW, "epochs": 200, "kind": "pn",
-             "state": "pending"}]
+elif os.environ.get("ORQ_JOB"):
+    # Un solo trabajo, sin smoke: ORQ_JOB="exp,seed,config" (p. ej. PND-weighted o PNG-weighted del 2026-12-20).
+    _exp, _seed, _cfg = os.environ["ORQ_JOB"].split(",")
+    PRIO = {(_exp, int(_seed))}
+    jobs = [{"exp": _exp, "seed": int(_seed), "cfg": _cfg, "epochs": 200, "kind": "pn", "state": "pending"}]
     st["jobs"] = jobs; st["phase"] = "train"; save()
 else:
     # ---------------- smoke L6 global ----------------
