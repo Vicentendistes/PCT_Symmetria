@@ -553,3 +553,27 @@ def test_interrupted_fit_is_not_evaluated_synced_or_marked_finished(tmp_path: Pa
     assert eval_calls == [] and sync_calls == []
     assert not hub_dir.exists()
     assert not (run_dir / "eval").exists()
+
+
+def test_resume_auto_skips_finished_run_unless_extended_or_forced(tmp_path: Path):
+    """A chained job / bot /resume on a finished run must exit 0 without training again."""
+    from scripts.run_experiment import finished_run_skip_reason
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    parser = build_parser()
+    base = ["--exp-id", "x", "--seed", "29", "--config", "c.yaml", "--dataset", "d", "--run-dir", str(run_dir)]
+
+    def _args(*extra: str):
+        return parser.parse_args(base + list(extra))
+
+    # no status.json yet -> proceed
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto")) is None
+    (run_dir / "status.json").write_text(json.dumps({"state": "interrupted", "epoch": 40, "max_epochs": 200}))
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto")) is None  # interrupted -> resume
+    (run_dir / "status.json").write_text(json.dumps({"state": "finished", "epoch": 150, "max_epochs": 200}))
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto")) is not None  # early-stopped
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto", "--max-epochs", "200")) is not None
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto", "--max-epochs", "300")) is None  # extend
+    assert finished_run_skip_reason(run_dir, _args("--resume", "auto", "--rerun-finished")) is None
+    assert finished_run_skip_reason(run_dir, _args()) is None  # no --resume: caller's explicit choice

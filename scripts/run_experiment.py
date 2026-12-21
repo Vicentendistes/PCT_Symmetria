@@ -1197,6 +1197,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--resume", default=None, help="'auto' or explicit checkpoint path")
     p.add_argument(
+        "--rerun-finished",
+        action="store_true",
+        help="With --resume auto, train again even if status.json says finished (default: skip, exit 0)",
+    )
+    p.add_argument(
         "--init-from-checkpoint",
         default=None,
         help="Load model weights only (state_dict, strict=True) for fine-tuning; ignored if --resume finds a run checkpoint",
@@ -1235,11 +1240,42 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def finished_run_skip_reason(run_dir: Path, args: argparse.Namespace) -> str | None:
+    """Why a `--resume auto` launch must not touch an already finished run, or None to proceed.
+
+    Without this, re-launching a finished run (a chained SLURM job, a bot /resume) restores its
+    checkpoint and trains again: an early-stopped run trains extra epochs and overwrites
+    `last.ckpt`. Extending a run on purpose stays possible with a larger `--max-epochs`, and
+    `--rerun-finished` forces the old behaviour.
+    """
+    if getattr(args, "rerun_finished", False):
+        return None
+    if (args.resume or "").strip().lower() != "auto":
+        return None
+    try:
+        prev = json.loads((run_dir / "status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(prev, dict) or prev.get("state") != "finished":
+        return None
+    prev_max = prev.get("max_epochs")
+    if args.max_epochs is not None and isinstance(prev_max, int) and args.max_epochs > prev_max:
+        return None
+    return (
+        f"status.json ya dice finished (ep {prev.get('epoch')}/{prev_max}); no se reentrena. "
+        "Usa --max-epochs mayor para extenderla o --rerun-finished para forzar."
+    )
+
+
 def run_experiment(args: argparse.Namespace) -> int:
     hostname = short_hostname()
     run_id = make_run_id(args.exp_id, args.seed)
     run_dir = args.run_dir.expanduser()
     run_dir.mkdir(parents=True, exist_ok=True)
+    skip_reason = finished_run_skip_reason(run_dir, args)
+    if skip_reason is not None:
+        print(f"[SKIP] {run_id}: {skip_reason}")
+        return 0
     tmux_session = _detect_tmux_session(args.exp_id, args.seed)
     git_commit, git_dirty = get_git_info()
     if git_dirty:
