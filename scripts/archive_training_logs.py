@@ -16,7 +16,7 @@ checkpoints y predicciones no se copian. Es idempotente: solo reescribe si el
 contenido cambio.
 
 Uso:
-    python scripts/archive_training_logs.py                 # paper_relela + paper_colab
+    python scripts/archive_training_logs.py                 # paper_relela + paper_colab + paper_cenia
     python scripts/archive_training_logs.py --roots paper_relela --dry-run
 """
 
@@ -30,7 +30,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 KEEP = ("metrics.csv", "config_resolved.yaml", "run_meta.json", "status.json", "SHA256SUMS", "git_diff.patch")
 SKIP_DIRS = {"eval", "checkpoints", ".recovery_staging"}
-DEFAULT_ROOTS = ("paper_relela", "paper_colab")
+DEFAULT_ROOTS = ("paper_relela", "paper_colab", "paper_cenia")
 MAX_BYTES = 2_000_000  # salvaguarda: nada pesado entra a git
 
 

@@ -10,7 +10,7 @@ git) con ruta, tamano, SHA-256, MD5 e id de Drive de cada checkpoint, para poder
 verificar cualquier copia mas adelante.
 
 Uso:
-    python scripts/backup_checkpoints_drive.py                 # paper_relela, paper_colab, relela
+    python scripts/backup_checkpoints_drive.py                 # paper_relela, paper_colab, paper_cenia, relela
     python scripts/backup_checkpoints_drive.py --roots paper_relela --dry-run
 """
 
@@ -25,7 +25,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_ROOTS = ("paper_relela", "paper_colab", "relela")
+DEFAULT_ROOTS = ("paper_relela", "paper_colab", "paper_cenia", "relela")
 DRIVE_ROOT = "paper_checkpoints_backup"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 SKIP_PARTS = {".recovery_staging"}
