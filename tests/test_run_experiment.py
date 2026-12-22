@@ -577,3 +577,33 @@ def test_resume_auto_skips_finished_run_unless_extended_or_forced(tmp_path: Path
     assert finished_run_skip_reason(run_dir, _args("--resume", "auto", "--max-epochs", "300")) is None  # extend
     assert finished_run_skip_reason(run_dir, _args("--resume", "auto", "--rerun-finished")) is None
     assert finished_run_skip_reason(run_dir, _args()) is None  # no --resume: caller's explicit choice
+
+
+def test_run_dir_owned_by_another_run_is_refused(tmp_path: Path):
+    """Copy-paste error in a job script: two runs must never share a run dir."""
+    from scripts.run_experiment import acquire_run_dir_lock, foreign_run_dir_reason
+
+    run_dir = tmp_path / "I10c_e16_ctrl" / "seed_17"
+    run_dir.mkdir(parents=True)
+    assert foreign_run_dir_reason(run_dir, "I10c_e16_warmup5/seed_17") is None  # empty dir
+    (run_dir / "status.json").write_text(json.dumps({"run_id": "I10c_e16_ctrl/seed_17", "state": "running"}))
+    assert foreign_run_dir_reason(run_dir, "I10c_e16_ctrl/seed_17") is None  # its own dir
+    assert foreign_run_dir_reason(run_dir, "I10c_e16_warmup5/seed_17") is not None
+
+    try:
+        import fcntl  # noqa: F401
+    except ImportError:
+        return  # Windows: locking is a no-op
+    first = acquire_run_dir_lock(run_dir)
+    assert first not in (None, False)
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; from pathlib import Path; sys.path.insert(0, '.');"
+        "from scripts.run_experiment import acquire_run_dir_lock;"
+        f"print(acquire_run_dir_lock(Path(r'{run_dir}')) is False)"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "True"
+    first.close()

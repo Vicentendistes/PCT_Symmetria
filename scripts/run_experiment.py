@@ -1240,6 +1240,48 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def foreign_run_dir_reason(run_dir: Path, run_id: str) -> str | None:
+    """Refuse a run dir whose status.json belongs to another run (copy-paste error in a job script).
+
+    Two different runs sharing one directory overwrite each other's checkpoints, metrics and
+    status, and `--resume auto` would silently continue the other run's checkpoint.
+    """
+    try:
+        prev = json.loads((run_dir / "status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    prev_id = prev.get("run_id") if isinstance(prev, dict) else None
+    if prev_id and prev_id != run_id:
+        return (
+            f"el run-dir {run_dir} pertenece a `{prev_id}` (según su status.json), no a `{run_id}`. "
+            "Revisa --run-dir / --exp-id / --seed."
+        )
+    return None
+
+
+def acquire_run_dir_lock(run_dir: Path) -> Any:
+    """Non-blocking exclusive lock on run_dir/.run.lock, held for the process lifetime.
+
+    Returns the open handle (keep a reference), None where locking is unavailable (Windows,
+    filesystems without flock), or False if another live process already holds it.
+    """
+    handle = (run_dir / ".run.lock").open("a+", encoding="utf-8")
+    try:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except ImportError:
+        handle.close()
+        return None
+    except BlockingIOError:
+        handle.close()
+        return False
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
 def finished_run_skip_reason(run_dir: Path, args: argparse.Namespace) -> str | None:
     """Why a `--resume auto` launch must not touch an already finished run, or None to proceed.
 
@@ -1272,6 +1314,17 @@ def run_experiment(args: argparse.Namespace) -> int:
     run_id = make_run_id(args.exp_id, args.seed)
     run_dir = args.run_dir.expanduser()
     run_dir.mkdir(parents=True, exist_ok=True)
+    foreign = foreign_run_dir_reason(run_dir, run_id)
+    if foreign is not None:
+        print(f"[ERROR] {run_id}: {foreign}", file=sys.stderr)
+        return 2
+    run_dir_lock = acquire_run_dir_lock(run_dir)
+    if run_dir_lock is False:
+        print(
+            f"[ERROR] {run_id}: otro proceso ya usa {run_dir} (lock .run.lock tomado); no se lanza un segundo.",
+            file=sys.stderr,
+        )
+        return 2
     skip_reason = finished_run_skip_reason(run_dir, args)
     if skip_reason is not None:
         print(f"[SKIP] {run_id}: {skip_reason}")
