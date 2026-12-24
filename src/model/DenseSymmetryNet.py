@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+from typing import Any
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.model.heads.plane_heads import GlobalPlaneHead, QueryAttentionPlaneHead
+from src.model.heads.plane_heads import (
+    GlobalPlaneHead,
+    QueryAttentionPlaneHead,
+    VNDensePlaneHead,
+)
 
 
-VALID_HEAD_TYPES = ("dense", "global", "query_attn")
+VALID_HEAD_TYPES = ("dense", "global", "query_attn", "vn_dense")
 
 
 class DenseSymmetryNet(nn.Module):
@@ -45,6 +51,7 @@ class DenseSymmetryNet(nn.Module):
         query_head_layers: int = 2,
         query_head_dropout: float = 0.0,
         encoder_pooling: str | None = None,
+        encoder_kwargs: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         if head_type not in VALID_HEAD_TYPES:
@@ -116,6 +123,99 @@ class DenseSymmetryNet(nn.Module):
             self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
 
+        elif encoder_type == "ResPointNet":
+            from src.model.encoders.ResPointNet import ResPointNetEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("hidden_dim", hidden_dim)
+            self.encoder = ResPointNetEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "DGCNN":
+            from src.model.encoders.DGCNN import DGCNNEncoder
+
+            kw = dict(encoder_kwargs or {})
+            self.encoder = DGCNNEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "PointNetPP":
+            from src.model.encoders.PointNetPP import PointNetPPEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("use_fp", head_type == "dense")
+            self.encoder = PointNetPPEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "PointNeXt":
+            from src.model.encoders.PointNeXt import PointNeXtEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("use_fp", head_type == "dense")
+            self.encoder = PointNeXtEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "PointMLP":
+            from src.model.encoders.PointMLP import PointMLPEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("use_fp", head_type == "dense")
+            self.encoder = PointMLPEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "PointMetaBase":
+            from src.model.encoders.PointMetaBase import PointMetaBaseEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("use_fp", head_type == "dense")
+            self.encoder = PointMetaBaseEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "VN_PointNet":
+            from src.model.encoders.VectorNeurons import VNPointNetEncoder
+
+            kw = dict(encoder_kwargs or {})
+            self.encoder = VNPointNetEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
+        elif encoder_type == "VN_DGCNN":
+            from src.model.encoders.VectorNeurons import VNDGCNNEncoder
+
+            kw = dict(encoder_kwargs or {})
+            self.encoder = VNDGCNNEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
+
         else:
             raise ValueError(f"Encoder '{encoder_type}' is not supported.")
 
@@ -174,6 +274,19 @@ class DenseSymmetryNet(nn.Module):
                 use_conf_logits=self.use_conf_logits,
             )
 
+        elif head_type == "vn_dense":
+            equiv_dim = getattr(self.encoder, "equiv_point_dim", None)
+            if equiv_dim is None:
+                raise ValueError(
+                    f"head_type='vn_dense' requires a Vector Neurons encoder (VN_PointNet / VN_DGCNN), got {encoder_type!r}"
+                )
+            self.head = VNDensePlaneHead(
+                equiv_dim=equiv_dim,
+                inv_dim=self.encoder.point_dim,
+                M_symmetries=self.M,
+                use_conf_logits=self.use_conf_logits,
+            )
+
     def forward(self, x: torch.Tensor):
         batch_size = x.size(0)
         num_points = x.size(2)
@@ -204,10 +317,18 @@ class DenseSymmetryNet(nn.Module):
         elif self.head_type == "global":
             pred_normals, pred_confs, pred_center = self.head(enc_out.get_global_feature())
 
-        else:  # query_attn
+        elif self.head_type == "query_attn":
             pred_normals, pred_confs, pred_center = self.head(
                 enc_out.point_features,
                 enc_out.get_global_feature(),
+            )
+
+        else:  # vn_dense
+            if enc_out.equivariant_points is None or enc_out.point_features is None:
+                raise RuntimeError("vn_dense head requires equivariant_points and point_features from encoder.")
+            pred_normals, pred_confs, pred_center = self.head(
+                enc_out.equivariant_points,
+                enc_out.point_features,
             )
 
         # 3. Map predictions back to input coordinate frame when a T-Net was used

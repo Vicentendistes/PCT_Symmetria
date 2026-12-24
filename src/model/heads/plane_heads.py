@@ -150,3 +150,70 @@ class QueryAttentionPlaneHead(nn.Module):
             pred_center = self.center_head(glob_f).unsqueeze(1)    # (B, 1, 3)
 
         return pred_normals, pred_confs, pred_center
+
+
+class VNDensePlaneHead(nn.Module):
+    """O(3)-equivariant dense symmetry plane head for Vector Neuron encoders.
+
+    Predicts per-point normals ``(B, N, M, 3)`` and centers ``(B, N, 3)`` via
+    equivariant ``VNLinear`` layers over ``equivariant_points (B, C_v, 3, N)``,
+    and O(3)-invariant confidences ``(B, N, M)`` over ``inv_point_features (B, C_inv, N)``.
+    Using per-point equivariant features avoids the global O(3) symmetry obstruction
+    (where any global equivariant vector must satisfy ``g . n = 0``).
+    """
+
+    def __init__(
+        self,
+        equiv_dim: int,
+        inv_dim: int,
+        M_symmetries: int = 32,
+        use_conf_logits: bool = False,
+    ) -> None:
+        super().__init__()
+        from src.model.encoders.VectorNeurons import VNLinear, VNLinearLeakyReLU
+
+        self.M = M_symmetries
+        self.use_conf_logits = use_conf_logits
+
+        mid_v = max(64, equiv_dim // 2)
+        self.normal_head = nn.Sequential(
+            VNLinearLeakyReLU(equiv_dim, mid_v),
+            VNLinear(mid_v, M_symmetries),
+        )
+        self.center_head = nn.Sequential(
+            VNLinearLeakyReLU(equiv_dim, max(32, mid_v // 2)),
+            VNLinear(max(32, mid_v // 2), 1),
+        )
+
+        conf_layers: list[nn.Module] = [
+            nn.Conv1d(inv_dim, 256, 1),
+            nn.ReLU(),
+            nn.Conv1d(256, 128, 1),
+            nn.ReLU(),
+            nn.Conv1d(128, M_symmetries, 1),
+        ]
+        if not use_conf_logits:
+            conf_layers.append(nn.Sigmoid())
+        self.conf_head = nn.Sequential(*conf_layers)
+
+    def forward(
+        self,
+        equivariant_points: torch.Tensor,
+        inv_point_features: torch.Tensor,
+    ):
+        # equivariant_points: (B, C_v, 3, N); inv_point_features: (B, C_inv, N)
+        with torch.amp.autocast(device_type=equivariant_points.device.type, enabled=False):
+            eq_f = equivariant_points.float()
+            inv_f = inv_point_features.float()
+
+            # (B, M, 3, N) -> (B, N, M, 3)
+            pred_normals = self.normal_head(eq_f).permute(0, 3, 1, 2).contiguous()
+            pred_normals = F.normalize(pred_normals, dim=-1, eps=1e-8)
+
+            # (B, 1, 3, N) -> (B, N, 3)
+            pred_center = self.center_head(eq_f).squeeze(1).transpose(1, 2).contiguous()
+
+            # (B, M, N) -> (B, N, M)
+            pred_confs = self.conf_head(inv_f).transpose(1, 2).contiguous()
+
+        return pred_normals, pred_confs, pred_center

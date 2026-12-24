@@ -76,6 +76,7 @@ class LightningSymmetryModel(lightning.LightningModule):
         gpu_random_rotation: bool = False,
         warmup_epochs: int = 0,
         lr_schedule_epochs: int | None = None,
+        encoder_kwargs: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         # Defensive float casts protect against PyYAML 1.1 parsing e.g. '1e-4' as str
@@ -118,6 +119,7 @@ class LightningSymmetryModel(lightning.LightningModule):
             query_head_layers=query_head_layers,
             query_head_dropout=query_head_dropout,
             encoder_pooling=encoder_pooling,
+            encoder_kwargs=encoder_kwargs,
         )
         # Record the *effective* pooling (never None) so every new checkpoint states it.
         self.hparams["encoder_pooling"] = self.net.encoder_pooling
