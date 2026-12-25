@@ -33,6 +33,38 @@ def sample_random_so3_matrices(batch_size: int, device: torch.device) -> torch.T
     ).reshape(batch_size, 3, 3)
 
 
+class CosineThenFloorLR(torch.optim.lr_scheduler.CosineAnnealingLR):
+    """CosineAnnealingLR that stays at eta_min after T_max instead of climbing back up.
+
+    A resumed run restores T_max from its checkpoint, so extending it with a larger max_epochs
+    ran past T_max, where the periodic cosine rises again. Identical to the parent up to T_max.
+    """
+
+    def get_lr(self):
+        if self.last_epoch > self.T_max:
+            return [self.eta_min for _ in self.base_lrs]
+        return super().get_lr()
+
+
+class WarmupCosineFactor:
+    """Closed-form LR factor: linear per-epoch warmup times a cosine that ends at `floor`.
+
+    It is an object, not a closure, because LambdaLR saves the attributes of callable objects:
+    a run extended with a larger max_epochs restores its original `total` and stays at the floor.
+    """
+
+    def __init__(self, total: int, warmup_epochs: int, floor: float) -> None:
+        self.total = total
+        self.warmup_epochs = warmup_epochs
+        self.floor = floor
+
+    def __call__(self, epoch: int) -> float:
+        progress = min(epoch, self.total) / self.total
+        cosine = self.floor + (1.0 - self.floor) * 0.5 * (1.0 + math.cos(math.pi * progress))
+        warm = min(1.0, (epoch + 1) / self.warmup_epochs) if self.warmup_epochs > 0 else 1.0
+        return warm * cosine
+
+
 class LightningSymmetryModel(lightning.LightningModule):
     """Unified LightningModule for dense, global, and query-attention symmetry plane detection."""
 
@@ -172,8 +204,8 @@ class LightningSymmetryModel(lightning.LightningModule):
         warmup_epochs = int(getattr(self.hparams, "warmup_epochs", 0) or 0)
         schedule_epochs = getattr(self.hparams, "lr_schedule_epochs", None)
         if warmup_epochs <= 0 and schedule_epochs is None:
-            # Default path (unchanged): cosine over the trainer's max_epochs.
-            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            # Default path: cosine over the trainer's max_epochs.
+            scheduler = CosineThenFloorLR(
                 optimizer,
                 T_max=max_epochs,
                 eta_min=1e-6,
@@ -182,15 +214,11 @@ class LightningSymmetryModel(lightning.LightningModule):
             # Closed-form cosine over `lr_schedule_epochs` (decoupled from max_epochs, so a
             # truncated diagnostic run follows the same LR as the full run) times a linear
             # per-epoch warmup: factor (e+1)/warmup for the first `warmup_epochs` epochs.
-            total = max(1, int(schedule_epochs or max_epochs))
-            floor = min(1.0, 1e-6 / float(self.lr))
-
-            def lr_factor(epoch: int) -> float:
-                progress = min(epoch, total) / total
-                cosine = floor + (1.0 - floor) * 0.5 * (1.0 + math.cos(math.pi * progress))
-                warm = min(1.0, (epoch + 1) / warmup_epochs) if warmup_epochs > 0 else 1.0
-                return warm * cosine
-
+            lr_factor = WarmupCosineFactor(
+                total=max(1, int(schedule_epochs or max_epochs)),
+                warmup_epochs=warmup_epochs,
+                floor=min(1.0, 1e-6 / float(self.lr)),
+            )
             scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_factor)
 
         return {

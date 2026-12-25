@@ -468,6 +468,20 @@ def test_summary_gpu_name_is_filled_when_adapter_reports_none(monkeypatch):
     assert summary_cpu["runtime"]["gpu_name"] is None
 
 
+def _run_until_model_build(monkeypatch, args) -> None:
+    """Real launch stopped right before training: run_meta.json/config_resolved.yaml are written."""
+    import src.model.LightningSymmetryModel as model_module
+
+    def stop(**_kwargs):
+        raise RuntimeError("stop-before-training")
+
+    monkeypatch.setattr(model_module, "LightningSymmetryModel", stop)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # also restores the value the runner may set
+    assert run_experiment(args) == 1
+    status = json.loads((Path(args.run_dir) / "status.json").read_text(encoding="utf-8"))
+    assert "stop-before-training" in status["last_error"]
+
+
 def test_runner_reports_real_gpu_when_preflight_is_skipped(tmp_path, monkeypatch):
     import scripts.run_experiment as rx
 
@@ -478,9 +492,9 @@ def test_runner_reports_real_gpu_when_preflight_is_skipped(tmp_path, monkeypatch
     args = build_parser().parse_args(
         ["--exp-id", "g", "--seed", "1", "--config", str(cfg_path), "--gpu", "0", "--skip-preflight",
          "--dataset", "Tiny-Sym", "--data-root", str(tmp_path / "data_src"), "--cache-dir", str(tmp_path / "cache"),
-         "--run-dir", str(run_dir), "--min-free-gb", "0.01", "--dry-run", "--skip-hub-sync"]
+         "--run-dir", str(run_dir), "--min-free-gb", "0.01", "--skip-hub-sync"]
     )
-    assert run_experiment(args) == 0
+    _run_until_model_build(monkeypatch, args)
     assert json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))["gpu_name"] == "NVIDIA A100-SXM4-40GB"
 
     # A genuine CPU run keeps "cpu"
@@ -488,9 +502,9 @@ def test_runner_reports_real_gpu_when_preflight_is_skipped(tmp_path, monkeypatch
     args2 = build_parser().parse_args(
         ["--exp-id", "g", "--seed", "2", "--config", str(cfg_path), "--gpu", "-1", "--accelerator", "cpu",
          "--dataset", "Tiny-Sym", "--data-root", str(tmp_path / "data_src"), "--cache-dir", str(tmp_path / "cache"),
-         "--run-dir", str(run_dir2), "--min-free-gb", "0.01", "--dry-run", "--skip-hub-sync"]
+         "--run-dir", str(run_dir2), "--min-free-gb", "0.01", "--skip-hub-sync"]
     )
-    assert run_experiment(args2) == 0
+    _run_until_model_build(monkeypatch, args2)
     assert json.loads((run_dir2 / "run_meta.json").read_text(encoding="utf-8"))["gpu_name"] == "cpu"
 
 
@@ -644,16 +658,16 @@ def _runner_args(tmp_path: Path, cfg: Path, exp: str, run_dir: Path, *extra: str
     )
 
 
-def test_run_meta_precision_is_filled_from_resolved_config_and_cli_override(tmp_path):
+def test_run_meta_precision_is_filled_from_resolved_config_and_cli_override(tmp_path, monkeypatch):
     ds_dir = _tiny_train_dataset(tmp_path / "data_src" / "Tiny-Sym")
     cfg = _write_tiny_config(tmp_path / "tiny.yaml", ds_dir, precision="16-mixed")
 
     run_cfg = tmp_path / "runs" / "p_cfg"
-    assert run_experiment(_runner_args(tmp_path, cfg, "p_cfg", run_cfg, "--dry-run")) == 0
+    _run_until_model_build(monkeypatch, _runner_args(tmp_path, cfg, "p_cfg", run_cfg))
     assert json.loads((run_cfg / "run_meta.json").read_text(encoding="utf-8"))["precision"] == "16-mixed"
 
     run_cli = tmp_path / "runs" / "p_cli"
-    assert run_experiment(_runner_args(tmp_path, cfg, "p_cli", run_cli, "--dry-run", "--precision", "bf16-mixed")) == 0
+    _run_until_model_build(monkeypatch, _runner_args(tmp_path, cfg, "p_cli", run_cli, "--precision", "bf16-mixed"))
     assert json.loads((run_cli / "run_meta.json").read_text(encoding="utf-8"))["precision"] == "bf16-mixed"
     resolved = yaml.safe_load((run_cli / "config_resolved.yaml").read_text(encoding="utf-8"))
     assert resolved["trainer"]["precision"] == "bf16-mixed"  # run_meta agrees with what really ran
@@ -897,7 +911,7 @@ def test_inspect_init_checkpoint_protocol_for_thesis_style_hparams(tmp_path):
     assert "precision=16-mixed" in inspect_init_checkpoint(ckpt)["init_checkpoint_source_protocol"]
 
 
-def test_run_meta_dataset_name_disambiguates_local_fold_folders(tmp_path):
+def test_run_meta_dataset_name_disambiguates_local_fold_folders(tmp_path, monkeypatch):
     """Local fold folders bypass the cache but run_meta must still say which dataset."""
     fold_dir = _tiny_train_dataset(tmp_path / "local" / "ShapeNet_Symmetry_850-folds" / "fold_1")
     cfg = _write_tiny_config(tmp_path / "tiny.yaml", fold_dir)
@@ -905,8 +919,8 @@ def test_run_meta_dataset_name_disambiguates_local_fold_folders(tmp_path):
     args = build_parser().parse_args(
         ["--exp-id", "fold", "--seed", "13", "--config", str(cfg), "--gpu", "-1", "--accelerator", "cpu",
          "--dataset", str(fold_dir), "--data-root", str(tmp_path / "data_src"), "--cache-dir", str(tmp_path / "cache"),
-         "--run-dir", str(run_dir), "--min-free-gb", "0.01", "--skip-hub-sync", "--dry-run"]
+         "--run-dir", str(run_dir), "--min-free-gb", "0.01", "--skip-hub-sync"]
     )
-    assert run_experiment(args) == 0
+    _run_until_model_build(monkeypatch, args)
     meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
     assert meta["dataset_name"] == "ShapeNet_Symmetry_850-folds/fold_1"
