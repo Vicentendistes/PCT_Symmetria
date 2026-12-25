@@ -128,5 +128,34 @@ def test_check_detects_an_outdated_file(tmp_path, capsys):
     assert "hard.tex" in capsys.readouterr().out
 
 
+def test_only_the_robustness_table_departs_from_the_fixed_postprocess():
+    assert {t.name for t in mt.TABLES for m in t.models if m.post is not None} == {"hard_postproceso"}
+
+
+def test_postprocess_chosen_on_valid_is_the_best_of_its_sweep():
+    """The modes of the robustness table come from valid.h5, for every seed that has a sweep."""
+    import json
+
+    root = mt.CSV_PATH.parent
+    sweeps = {
+        "t2_6_pct_mha_l6_global_head/L6G_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
+        "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s13_*": mt.SLOT_AGG_NMS,
+        "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s17_*": mt.SLOT_AGG_NMS,
+        "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s29_*": mt.SLOT_AGG_NMS,
+        "t2_pointnet_dense_weighted_pool/sweep_valid_hard100k/*": mt.SLOT_AGG_NMS,
+        "t2_pointnet_global_weighted_pool/sweep_valid_hard100k/*": mt.POSTPROCESS["global"],
+        "t1_3_pointnet_global_fair/pp_sweep_PNG_s13/valid/*_c0.9_m1": mt.POSTPROCESS["global"],
+    }
+    for pattern, chosen in sweeps.items():
+        runs = [json.loads(p.read_text(encoding="utf-8")) for p in root.glob(pattern + "/summary.json")]
+        assert len(runs) >= 2, pattern
+        assert all(r["traceability"]["dataset_path"].endswith("valid.h5") for r in runs), pattern
+        post = max(runs, key=lambda r: r["metrics"]["filtered"]["mAP_standard"])["postprocess_params"]
+        got = (post["mode"], post["conf_threshold"])
+        if post["mode"] != "none":
+            got += (post["dbscan_eps"], post["dbscan_min_samples"], post["cluster_rep"])
+        assert got == chosen, pattern
+
+
 def test_main_table_declares_the_planned_seeds():
     assert {m.seeds for m in HARD.models if m.encoder == "PCT_MHA"} == {(13, 17, 29, 42)}

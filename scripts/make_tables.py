@@ -6,7 +6,8 @@
 
 The same CSV always gives the same bytes. Rows are accepted only if the run is complete,
 its architecture is the declared one and its post-processing is the one fixed for its
-head: DBSCAN + mean for dense heads, none for global heads. Seeds are never dropped:
+head: DBSCAN + mean for dense heads, none for global heads. The only exception is the
+robustness table, which adds the mode chosen on the validation split. Seeds are never dropped:
 each one is printed next to the mean and the sample standard deviation.
 """
 
@@ -17,7 +18,7 @@ import csv
 import hashlib
 import statistics
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,9 @@ CSV_PATH = ROOT / "resultados_evaluacion" / "paper" / "evaluations.csv"
 OUT_DIR = ROOT / "resultados_evaluacion" / "paper" / "tablas"
 
 POSTPROCESS = {"dense": ("dbscan", 0.9, 0.015, 10, "mean"), "global": ("none", 0.9)}
+# Chosen on valid.h5, never on test (sweeps in resultados_evaluacion/paper/*/*valid*).
+DBSCAN_MS1 = ("dbscan", 0.9, 0.015, 1, "mean")
+SLOT_AGG_NMS = ("slot_agg_nms", 0.9, 0.015, 10, "mean")
 SEEDS4 = (13, 17, 29, 42)
 SEEDS3 = (13, 17, 29)
 PENDING = "pend."
@@ -54,7 +58,12 @@ class Model:
     w_rsd: float
     blocks: int | None = None  # None: the encoder has no attention blocks
     protocol: str = "paper"
+    post: tuple | None = None  # None: the fixed one of its head
     first_seed_run: str | None = None  # seed 13 of the fine-tuning has no seed in its name
+
+    @property
+    def postprocess(self) -> tuple:
+        return self.post or POSTPROCESS[self.head]
 
     def run_name(self, seed: int, fold: int) -> str:
         pattern = self.first_seed_run if seed == 13 and self.first_seed_run else self.run
@@ -123,6 +132,21 @@ def _transfer(suffix: str, zero_shot_run: str) -> tuple[Model, ...]:
     )
 
 
+def _both_modes(model: Model, suffix: str, post: tuple, text: str) -> tuple[Model, Model]:
+    """The model with the fixed post-processing and with the one chosen on valid."""
+    fixed = {"dense": "DBSCAN + mean", "global": "none"}[model.head]
+    return (
+        replace(model, label=f"{model.label}, {fixed} (fijo)", label_en=f"{model.label_en}, {fixed} (fixed)"),
+        replace(
+            model,
+            label=f"{model.label}, {text} (valid)",
+            label_en=f"{model.label_en}, {text} (chosen on validation)".replace("_", "\\_"),
+            run=model.run + suffix,
+            post=post,
+        ),
+    )
+
+
 HARD = "Symmetria-Hard-100k-preproc"
 FOLDS = (0, 1, 2)
 FOLD_NOTE = "Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint."
@@ -135,6 +159,20 @@ TABLES = (
         HARD,
         (L6G, WARM, PNDW, PNGW),
         note="Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.",
+    ),
+    Table(
+        "hard_postproceso",
+        "Robustez al post-proceso, Symmetria Hard-100k, test",
+        "Robustness to post-processing, Symmetria Hard-100k test",
+        HARD,
+        (
+            *_both_modes(L6G, "_dbscan_ms1", DBSCAN_MS1, "DBSCAN + mean, min_samples 1"),
+            *_both_modes(PND, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
+            *_both_modes(PNDW, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
+        ),
+        note="El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás. "
+        "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
+        "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
     ),
     Table(
         "intermediate2",
@@ -187,7 +225,7 @@ def postprocess_of(row: dict[str, str]) -> tuple:
     """Post-processing that produced the planes, also for re-scorings of saved planes."""
     pre = "source_" if row["postprocess_mode"] == "external" else ""
     mode, conf = row[pre + "postprocess_mode"], _num(row[pre + "post_conf_threshold"])
-    if mode != "dbscan":
+    if mode == "none":  # ignores the clustering parameters
         return (mode, conf)
     samples = _num(row[pre + "dbscan_min_samples"])
     return (mode, conf, _num(row[pre + "dbscan_eps"]), None if samples is None else int(samples), row[pre + "cluster_rep"])
@@ -199,8 +237,8 @@ def _is_true(text: str) -> bool:
 
 def _check_common(row: dict[str, str], model: Model, split: str) -> None:
     name = row["run_name"]
-    if postprocess_of(row) != POSTPROCESS[model.head]:
-        raise TableError(f"{name}: post-processing {postprocess_of(row)}, expected {POSTPROCESS[model.head]}")
+    if postprocess_of(row) != model.postprocess:
+        raise TableError(f"{name}: post-processing {postprocess_of(row)}, expected {model.postprocess}")
     if _num(row["epsilon_rate"]) != 0.01:
         raise TableError(f"{name}: epsilon_rate = {row['epsilon_rate']!r}, expected 0.01")
     # Saved planes were already cut at 0.9 by their post-processing (checked above), so a
@@ -404,7 +442,7 @@ def build(csv_path: Path, tables=TABLES) -> tuple[dict[str, str], list[str]]:
         f"Fuente: `evaluations.csv`, SHA-256 (saltos LF) `{digest[:16]}`.",
         *state,
         "",
-        "Densas: DBSCAN + mean. Globales: sin agrupar. Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, "
+        "Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, "
         "media ± desviación muestral entre semillas.",
         "",
     ]
