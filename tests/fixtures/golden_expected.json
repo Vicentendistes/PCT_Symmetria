@@ -1,0 +1,46 @@
+{
+  "1deg": {
+    "all": {
+      "mAP_standard": 0.261748,
+      "mAP_symmetria": 0.462947,
+      "PHC": 0.416667,
+      "micro_f1": 0.188034,
+      "macro_f1_per_shape": 0.278827,
+      "exact_match_rate": 0.133333,
+      "fp_per_shape": 2.183333,
+      "count": 60
+    },
+    "filtered": {
+      "mAP_standard": 0.212816,
+      "mAP_symmetria": 0.432306,
+      "PHC": 0.381818,
+      "micro_f1": 0.182609,
+      "macro_f1_per_shape": 0.237508,
+      "exact_match_rate": 0.090909,
+      "fp_per_shape": 2.327273,
+      "count": 55
+    }
+  },
+  "3deg": {
+    "all": {
+      "mAP_standard": 0.450595,
+      "mAP_symmetria": 0.656711,
+      "PHC": 0.616667,
+      "micro_f1": 0.358974,
+      "macro_f1_per_shape": 0.471519,
+      "exact_match_rate": 0.3,
+      "fp_per_shape": 1.516667,
+      "count": 60
+    },
+    "filtered": {
+      "mAP_standard": 0.40065,
+      "mAP_symmetria": 0.625503,
+      "PHC": 0.581818,
+      "micro_f1": 0.352174,
+      "macro_f1_per_shape": 0.435596,
+      "exact_match_rate": 0.272727,
+      "fp_per_shape": 1.618182,
+      "count": 55
+    }
+  }
+}
