@@ -1,0 +1,26 @@
+% DRAFT: evaluations missing, see tablas.md
+% Symmetria Hard-100k test, n = 7978 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
+\midrule
+PointNet, global head, RSD 0.3 & 3/3 & 0.111 $\pm$ 0.005 & 0.277 $\pm$ 0.012 & 0.088 & 0.063 & 0.1 & 8.45 \\
+% seeds, mAP@1: s13 0.106, s17 0.111, s29 0.115
+% seeds, mAP@3: s13 0.264, s17 0.284, s29 0.284
+PointNet, dense head, RSD 0.3 & 3/3 & 0.113 $\pm$ 0.005 & 0.280 $\pm$ 0.008 & 0.107 & 0.094 & 0.3 & 4.54 \\
+% seeds, mAP@1: s13 0.113, s17 0.108, s29 0.119
+% seeds, mAP@3: s13 0.276, s17 0.289, s29 0.275
+6 blocks, RSD 0.1 & 4/4 & 0.341 $\pm$ 0.053 & 0.611 $\pm$ 0.032 & 0.294 & 0.317 & 20.1 & 2.29 \\
+% seeds, mAP@1: s13 0.343, s17 0.266, s29 0.382, s42 0.373
+% seeds, mAP@3: s13 0.598, s17 0.585, s29 0.657, s42 0.604
+14 blocks, no RSD & 3/4 & 0.385 $\pm$ 0.073* & 0.728 $\pm$ 0.114* & 0.360* & 0.384* & 21.7* & 2.08* \\
+% seeds, mAP@1: s13 0.470, s17 0.343, s29 0.342, s42 pend.
+% seeds, mAP@3: s13 0.823, s17 0.602, s29 0.760, s42 pend.
+14 blocks, RSD 0.1 & 3/4 & 0.431 $\pm$ 0.227* & 0.714 $\pm$ 0.167* & 0.390* & 0.433* & 29.7* & 1.85* \\
+% seeds, mAP@1: s13 0.676, s17 0.228, s29 pend., s42 0.389
+% seeds, mAP@3: s13 0.832, s17 pend., s29 pend., s42 0.596
+14 blocks, RSD 0.3 & 4/4 & 0.513 $\pm$ 0.252 & 0.693 $\pm$ 0.168 & 0.468 & 0.529 & 39.3 & 1.35 \\
+% seeds, mAP@1: s13 0.684, s17 0.220, s29 0.757, s42 0.389
+% seeds, mAP@3: s13 0.831, s17 0.513, s29 0.841, s42 0.587
+\bottomrule
+\end{tabular}

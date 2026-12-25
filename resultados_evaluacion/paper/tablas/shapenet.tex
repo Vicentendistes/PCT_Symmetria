@@ -1,0 +1,17 @@
+% DRAFT: evaluations missing, see tablas.md
+% ShapeNet-850, 3-fold test, n = 850 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
+\midrule
+Zero-shot & 1/1 & 0.216 & 0.506 & 0.128 & 0.081 & 0.1 & 4.02 \\
+% seeds, mAP@1: s13 0.216
+% seeds, mAP@3: s13 0.506
+Fine-tuned on ShapeNet & 3/3 & 0.302 $\pm$ 0.012 & 0.662 $\pm$ 0.016 & 0.174 & 0.113 & 0.3 & 3.64 \\
+% seeds, mAP@1: s13 0.312, s17 0.289, s29 0.305
+% seeds, mAP@3: s13 0.679, s17 0.648, s29 0.658
+From scratch on ShapeNet & 3/3 & 0.004 $\pm$ 0.000 & 0.029 $\pm$ 0.007 & 0.001 & 0.000 & 0.0 & 24.21 \\
+% seeds, mAP@1: s13 0.004, s17 0.004, s29 0.003
+% seeds, mAP@3: s13 0.024, s17 0.037, s29 0.027
+\bottomrule
+\end{tabular}

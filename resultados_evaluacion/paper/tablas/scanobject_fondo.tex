@@ -1,0 +1,20 @@
+% DRAFT: evaluations missing, see tablas.md
+% ScanObject, with background, n = 229 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & mAP@5$^\circ$ & F1@3$^\circ$ & Prec.@3$^\circ$ & Exact@3$^\circ$ (\%) & FP/shape@3$^\circ$ \\
+\midrule
+Zero-shot & 1/1 & 0.009 & 0.050 & 0.093 & 0.035 & 0.022 & 0.0 & 5.00 \\
+% seeds, mAP@1: s13 0.009
+% seeds, mAP@3: s13 0.050
+% seeds, mAP@5: s13 0.093
+Fine-tuned on ShapeNet & 3/3 & 0.022 $\pm$ 0.002 & 0.104 $\pm$ 0.005 & 0.155 $\pm$ 0.002 & 0.055 & 0.035 & 0.0 & 5.02 \\
+% seeds, mAP@1: s13 0.024, s17 0.022, s29 0.019
+% seeds, mAP@3: s13 0.110, s17 0.103, s29 0.099
+% seeds, mAP@5: s13 0.156, s17 0.157, s29 0.152
+From scratch on ShapeNet & 3/3 & 0.000 $\pm$ 0.000 & 0.004 $\pm$ 0.003 & 0.012 $\pm$ 0.006 & 0.002 & 0.001 & 0.0 & 25.98 \\
+% seeds, mAP@1: s13 0.000, s17 0.000, s29 0.001
+% seeds, mAP@3: s13 0.001, s17 0.007, s29 0.004
+% seeds, mAP@5: s13 0.005, s17 0.016, s29 0.015
+\bottomrule
+\end{tabular}
