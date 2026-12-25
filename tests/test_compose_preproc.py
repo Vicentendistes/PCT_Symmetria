@@ -1,81 +1,77 @@
-import sys, pathlib
-sys.path.append(str(pathlib.Path(__file__).resolve().parents[1]))
+"""Preprocessing chain: farthest point sampling followed by unit-sphere normalization."""
 
+from __future__ import annotations
+
+import pytest
 import torch
+
 from src.dataset.transforms.ComposeTransform import ComposeTransform
 from src.dataset.transforms.FarthestPointSampling import FarthestPointSampling
 from src.dataset.transforms.UnitSphereNormalization import UnitSphereNormalization
 
-def make_cloud(center, scale, n=12000, seed=0):
-    g = torch.Generator().manual_seed(seed)
-    return torch.randn((n, 3), generator=g) * float(scale) + torch.tensor(center, dtype=torch.float32)
+N_TARGET = 256
+CLOUDS = {0: ([3.0, -5.0, 10.0], 2.0, 1500), 1: ([-7.0, 4.0, -2.0], 5.0, 3000)}
 
-def make_syms(center_point, n=4, seed=0):
-    g = torch.Generator().manual_seed(seed)
-    nxny = torch.nn.functional.normalize(torch.randn((n, 3), generator=g), dim=-1)
-    cxcy = torch.tensor(center_point, dtype=torch.float32).repeat(n, 1)
-    conf = torch.rand((n, 1), generator=g)
-    return torch.cat([nxny, cxcy, conf], dim=1)
 
-def stats(points):
-    return points.mean(0), points.norm(dim=1).max()
+def make_cloud(idx: int) -> torch.Tensor:
+    center, scale, n = CLOUDS[idx]
+    g = torch.Generator().manual_seed(idx + 1)
+    return torch.randn((n, 3), generator=g) * scale + torch.tensor(center)
 
-def main():
-    N_TARGET = 4096
+
+def make_syms(idx: int, n: int = 5) -> torch.Tensor:
+    g = torch.Generator().manual_seed(idx + 10)
+    normals = torch.nn.functional.normalize(torch.randn((n, 3), generator=g), dim=-1)
+    points = torch.tensor(CLOUDS[idx][0]) + torch.randn((n, 3), generator=g)
+    return torch.cat([normals, points, torch.rand((n, 1), generator=g)], dim=1)
+
+
+def make_chain():
     fps = FarthestPointSampling(n_points=N_TARGET, start="centroid", keep_cache=True)
-    unit = UnitSphereNormalization()
-    compose = ComposeTransform([fps, unit])
-
-    pts0 = make_cloud([ 3.0, -5.0, 10.0], scale=2.0, n=8000,  seed=1)
-    pts1 = make_cloud([-7.0,  4.0, -2.0], scale=5.0, n=20000, seed=2)
-    syms0 = make_syms([ 3.0, -5.0, 10.0], n=5, seed=3)
-    syms1 = make_syms([-7.0,  4.0, -2.0], n=6, seed=4)
-
-    # forward
-    _, p0n, s0n, *_ = compose.transform(0, pts0.clone(), syms0.clone(), None, None)
-    _, p1n, s1n, *_ = compose.transform(1, pts1.clone(), syms1.clone(), None, None)
-
-    print("[FPS] sizes:", p0n.shape[0], p1n.shape[0], " (esperado:", N_TARGET, ")")
-    assert p0n.shape[0] == min(N_TARGET, pts0.shape[0])
-    assert p1n.shape[0] == min(N_TARGET, pts1.shape[0])
-
-    m0, r0 = stats(p0n); m1, r1 = stats(p1n)
-    print("[Norm] mean0≈0:", m0, " rmax0≈1:", float(r0))
-    print("[Norm] mean1≈0:", m1, " rmax1≈1:", float(r1))
-    assert torch.allclose(m0, torch.zeros(3), atol=2e-3)
-    assert torch.allclose(m1, torch.zeros(3), atol=2e-3)
-    assert abs(float(r0) - 1.0) < 2e-3
-    assert abs(float(r1) - 1.0) < 2e-3
-
-    # inverse (des-normaliza)
-    _, p0r, s0r, *_ = compose.inverse_transform(0, p0n, s0n, None, None)
-    _, p1r, s1r, *_ = compose.inverse_transform(1, p1n, s1n, None, None)
-
-    # **AQUÍ** usamos los índices reales de FPS para alinear comparación
-    idxs0 = fps.get_indices(0)
-    idxs1 = fps.get_indices(1)
-    pts0_sel = pts0.index_select(0, idxs0)
-    pts1_sel = pts1.index_select(0, idxs1)
-
-    e_pts0 = (p0r - pts0_sel).pow(2).sum().sqrt().item()
-    e_pts1 = (p1r - pts1_sel).pow(2).sum().sqrt().item()
-    e_s0   = (s0r[:, 3:6] - syms0[:, 3:6]).abs().max().item()
-    e_s1   = (s1r[:, 3:6] - syms1[:, 3:6]).abs().max().item()
-
-    print("[Inv] recon error pts0 (L2):", e_pts0)
-    print("[Inv] recon error pts1 (L2):", e_pts1)
-    print("[Inv] recon error syms0 centers (∞-norm):", e_s0)
-    print("[Inv] recon error syms1 centers (∞-norm):", e_s1)
-
-    assert e_pts0 < 1e-2
-    assert e_pts1 < 1e-2
-    assert e_s0   < 1e-6
-    assert e_s1   < 1e-6
-
-    print("OK: Compose(FPS -> UnitSphereNormalization) pasó todos los checks.")
-    # opcional
-    fps._sel.clear()
+    return fps, ComposeTransform([fps, UnitSphereNormalization()])
 
 
-if __name__ == "__main__":
-    main()
+def test_chain_samples_and_normalizes():
+    _, chain = make_chain()
+    for i in CLOUDS:
+        _, points, _, _, _ = chain.transform(i, make_cloud(i), make_syms(i), None, None)
+        assert points.shape == (N_TARGET, 3)
+        # The centroid is the one of the sampled points: normalization goes last.
+        assert torch.allclose(points.mean(0), torch.zeros(3), atol=1e-5)
+        assert points.norm(dim=1).max().item() == pytest.approx(1.0, abs=1e-5)
+
+
+def test_chain_inverse_recovers_the_sampled_points_and_planes():
+    fps, chain = make_chain()
+    done = {i: chain.transform(i, make_cloud(i), make_syms(i), None, None)[1:3] for i in CLOUDS}
+    for i, (points, syms) in done.items():
+        _, points_back, syms_back, _, _ = chain.inverse_transform(i, points, syms, None, None)
+        assert torch.allclose(points_back, make_cloud(i)[fps.get_indices(i)], atol=1e-4)
+        assert torch.allclose(syms_back, make_syms(i), atol=1e-4)
+
+
+def test_fps_picks_distinct_and_spread_points():
+    cloud = make_cloud(0)
+    idxs = FarthestPointSampling(n_points=N_TARGET)._fps_indices(cloud, N_TARGET)
+    assert len(set(idxs.tolist())) == N_TARGET
+    # Largest hole left in the cloud: smaller than with the first 256 points.
+    hole = torch.cdist(cloud, cloud[idxs]).min(1).values.max()
+    assert hole < 0.8 * torch.cdist(cloud, cloud[:N_TARGET]).min(1).values.max()
+
+
+def test_fps_is_deterministic_from_the_centroid():
+    fps = FarthestPointSampling(n_points=N_TARGET)
+    assert torch.equal(fps._fps_indices(make_cloud(1), 64), fps._fps_indices(make_cloud(1), 64))
+
+
+def test_fps_keeps_small_clouds_whole():
+    cloud = make_cloud(0)[:100]
+    _, points, _, _, _ = FarthestPointSampling(n_points=N_TARGET).transform(0, cloud, None, None, None)
+    assert sorted(map(tuple, points.tolist())) == sorted(map(tuple, cloud.tolist()))
+
+
+def test_fps_indices_need_the_cache():
+    fps = FarthestPointSampling(n_points=8)
+    fps.transform(0, make_cloud(0), None, None, None)
+    with pytest.raises(RuntimeError):
+        fps.get_indices(0)
