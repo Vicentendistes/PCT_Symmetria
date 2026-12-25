@@ -2,7 +2,8 @@
 # Uses the EXACT same PointNet backbone (with BN, no T-Net), same SymPointLoss
 # (Hungarian 1-to-1, weighted BCE, L1 center, w_rsd=0.3), same AdamW/Cosine
 # schedule, same SO(3) augmentation, and same 200-epoch budget as pointnet_dense.yaml.
-# The ONLY difference vs pointnet_dense.yaml is head_type: "global" (no dense voting/DBSCAN).
+# Two differences vs pointnet_dense.yaml: head_type "global" (no dense voting/DBSCAN) and
+# learning_rate 3e-4 instead of 1e-4, so the pair does not isolate the head.
 seed_everything: 13
 
 trainer:
