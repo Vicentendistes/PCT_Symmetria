@@ -4,17 +4,17 @@
 \toprule
 Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
 \midrule
-6 blocks, global head, RSD 0.1 & 2/2 & 0.542 $\pm$ 0.033 & 0.755 $\pm$ 0.011 & 0.339 & 0.249 & 0.1 & 6.06 \\
-% seeds, mAP@1: s13 0.565, s17 0.519
-% seeds, mAP@3: s13 0.763, s17 0.748
+6 blocks, global head, RSD 0.1 & 2/4 & 0.542 $\pm$ 0.033* & 0.755 $\pm$ 0.011* & 0.339* & 0.249* & 0.1* & 6.06* \\
+% seeds, mAP@1: s13 0.565, s17 0.519, s29 pend., s42 pend.
+% seeds, mAP@3: s13 0.763, s17 0.748, s29 pend., s42 pend.
 14 blocks, RSD 0.1, warmup & 2/2 & 0.571 $\pm$ 0.032 & 0.817 $\pm$ 0.007 & 0.536 & 0.587 & 41.9 & 1.31 \\
 % seeds, mAP@1: s13 0.594, s17 0.549
 % seeds, mAP@3: s13 0.822, s17 0.811
-PointNet, dense head, weighted pooling & 1/1 & 0.077 & pend. & 0.080 & 0.068 & 0.1 & 5.08 \\
+PointNet, dense head, weighted pooling & 1/1 & 0.077 & 0.194 & 0.080 & 0.068 & 0.1 & 5.08 \\
 % seeds, mAP@1: s13 0.077
-% seeds, mAP@3: s13 pend.
-PointNet, global head, weighted pooling & 1/1 & 0.090 & pend. & 0.079 & 0.057 & 0.1 & 8.01 \\
+% seeds, mAP@3: s13 0.194
+PointNet, global head, weighted pooling & 1/1 & 0.090 & 0.216 & 0.079 & 0.057 & 0.1 & 8.01 \\
 % seeds, mAP@1: s13 0.090
-% seeds, mAP@3: s13 pend.
+% seeds, mAP@3: s13 0.216
 \bottomrule
 \end{tabular}

@@ -1,10 +1,10 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `39546b8eeb180a3e`.
-**BORRADOR: faltan 5 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `98f5e8cdfea42b1f`.
+**BORRADOR: faltan 8 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
 
-Densas: DBSCAN + mean. Globales: sin agrupar. Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
+Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
 ## Symmetria Hard-100k, test
 
@@ -13,8 +13,8 @@ Densas: DBSCAN + mean. Globales: sin agrupar. Confianza > 0.9, distancia 1 % de 
 | `PNG` (PointNet, cabeza global, RSD 0.3) | 3/3 | s13 0.106 · s17 0.111 · s29 0.115 | 0.111 ± 0.005 | s13 0.264 · s17 0.284 · s29 0.284 | 0.277 ± 0.012 | 0.088 | 0.063 | 0.1 | 8.45 | 0.286 |
 | `PND` (PointNet, cabeza densa, RSD 0.3) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
 | `E14` (6 blq, RSD 0.1) | 4/4 | s13 0.343 · s17 0.266 · s29 0.382 · s42 0.373 | 0.341 ± 0.053 | s13 0.598 · s17 0.585 · s29 0.657 · s42 0.604 | 0.611 ± 0.032 | 0.294 | 0.317 | 20.1 | 2.29 | 0.466 |
-| `E19` (14 blq, sin RSD) | 3/4 | s13 0.470 · s17 0.343 · s29 0.342 · s42 pend. | 0.385 ± 0.073* | s13 0.823 · s17 0.602 · s29 0.760 · s42 pend. | 0.728 ± 0.114* | 0.360* | 0.384* | 21.7* | 2.08* | 0.499* |
-| `E16` (14 blq, RSD 0.1) | 3/4 | s13 0.676 · s17 0.228 · s29 pend. · s42 0.389 | 0.431 ± 0.227* | s13 0.832 · s17 pend. · s29 pend. · s42 0.596 | 0.714 ± 0.167* | 0.390* | 0.433* | 29.7* | 1.85* | 0.538* |
+| `E19` (14 blq, sin RSD) | 4/4 | s13 0.470 · s17 0.343 · s29 0.342 · s42 0.381 | 0.384 ± 0.060 | s13 0.823 · s17 0.602 · s29 0.760 · s42 0.597 | 0.696 ± 0.114 | 0.355 | 0.390 | 22.3 | 1.95 | 0.499 |
+| `E16` (14 blq, RSD 0.1) | 4/4 | s13 0.676 · s17 0.228 · s29 0.404 · s42 0.389 | 0.424 ± 0.186 | s13 0.832 · s17 0.558 · s29 0.696 · s42 0.596 | 0.670 ± 0.122 | 0.378 | 0.412 | 28.6 | 1.97 | 0.534 |
 | `E20` (14 blq, RSD 0.3) | 4/4 | s13 0.684 · s17 0.220 · s29 0.757 · s42 0.389 | 0.513 ± 0.252 | s13 0.831 · s17 0.513 · s29 0.841 · s42 0.587 | 0.693 ± 0.168 | 0.468 | 0.529 | 39.3 | 1.35 | 0.609 |
 
 n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
@@ -23,12 +23,25 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `L6-global` (6 blq, cabeza global, RSD 0.1) | 2/2 | s13 0.565 · s17 0.519 | 0.542 ± 0.033 | s13 0.763 · s17 0.748 | 0.755 ± 0.011 | 0.339 | 0.249 | 0.1 | 6.06 | 0.633 |
+| `L6-global` (6 blq, cabeza global, RSD 0.1) | 2/4 | s13 0.565 · s17 0.519 · s29 pend. · s42 pend. | 0.542 ± 0.033* | s13 0.763 · s17 0.748 · s29 pend. · s42 pend. | 0.755 ± 0.011* | 0.339* | 0.249* | 0.1* | 6.06* | 0.633* |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
-| `PND` + pooling ponderado | 1/1 | s13 0.077 | 0.077 | s13 pend. | pend. | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
-| `PNG` + pooling ponderado | 1/1 | s13 0.090 | 0.090 | s13 pend. | pend. | 0.079 | 0.057 | 0.1 | 8.01 | 0.267 |
+| `PND` + pooling ponderado | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
+| `PNG` + pooling ponderado | 1/1 | s13 0.090 | 0.090 | s13 0.216 | 0.216 | 0.079 | 0.057 | 0.1 | 8.01 | 0.267 |
 
 n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.
+
+## Robustez al post-proceso, Symmetria Hard-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `L6-global` (6 blq, cabeza global, RSD 0.1), none (fijo) | 2/4 | s13 0.565 · s17 0.519 · s29 pend. · s42 pend. | 0.542 ± 0.033* | s13 0.763 · s17 0.748 · s29 pend. · s42 pend. | 0.755 ± 0.011* | 0.339* | 0.249* | 0.1* | 6.06* | 0.633* |
+| `L6-global` (6 blq, cabeza global, RSD 0.1), DBSCAN + mean, min_samples 1 (valid) | 2/4 | s13 0.578 · s17 0.527 · s29 pend. · s42 pend. | 0.553 ± 0.036* | s13 0.818 · s17 0.793 · s29 pend. · s42 pend. | 0.806 ± 0.018* | 0.521* | 0.590* | 40.4* | 1.23* | 0.640* |
+| `PND` (PointNet, cabeza densa, RSD 0.3), DBSCAN + mean (fijo) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
+| `PND` (PointNet, cabeza densa, RSD 0.3), slot_agg_nms (valid) | 3/3 | s13 0.119 · s17 0.118 · s29 0.122 | 0.120 ± 0.002 | s13 0.276 · s17 pend. · s29 pend. | 0.276* | 0.105 | 0.086 | 0.1 | 5.35 | 0.294 |
+| `PND` + pooling ponderado, DBSCAN + mean (fijo) | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
+| `PND` + pooling ponderado, slot_agg_nms (valid) | 1/1 | s13 0.083 | 0.083 | s13 0.192 | 0.192 | 0.080 | 0.065 | 0.1 | 5.74 | 0.261 |
+
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás. `PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. `E14`, `E16`, `E19` y `E20` no tienen barrido en valid.
 
 ## Symmetria Intermediate-2-100k, test
 
@@ -70,8 +83,11 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 
 ## Evaluaciones que faltan
 
-- hard: no evaluation of E19_pct_mha14_no_rsd_seed_42
-- hard: E16_pct_mha14_rsd01_seed_17 has no row at 3 degrees
-- hard: no evaluation of E16_pct_mha14_rsd01_seed_29
-- hard_ablaciones: PNDW_s13_hard100k has no row at 3 degrees
-- hard_ablaciones: PNGW_s13_hard100k has no row at 3 degrees
+- hard_ablaciones: no evaluation of L6G_s29_hard100k
+- hard_ablaciones: no evaluation of L6G_s42_hard100k
+- hard_postproceso: no evaluation of L6G_s29_hard100k
+- hard_postproceso: no evaluation of L6G_s42_hard100k
+- hard_postproceso: no evaluation of L6G_s29_hard100k_dbscan_ms1
+- hard_postproceso: no evaluation of L6G_s42_hard100k_dbscan_ms1
+- hard_postproceso: PND_s17_hard100k_slotnms has no row at 3 degrees
+- hard_postproceso: PND_s29_hard100k_slotnms has no row at 3 degrees

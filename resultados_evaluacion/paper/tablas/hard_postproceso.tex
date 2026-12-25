@@ -1,0 +1,26 @@
+% DRAFT: evaluations missing, see tablas.md
+% Robustness to post-processing, Symmetria Hard-100k test, n = 7978 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
+\midrule
+6 blocks, global head, RSD 0.1, none (fixed) & 2/4 & 0.542 $\pm$ 0.033* & 0.755 $\pm$ 0.011* & 0.339* & 0.249* & 0.1* & 6.06* \\
+% seeds, mAP@1: s13 0.565, s17 0.519, s29 pend., s42 pend.
+% seeds, mAP@3: s13 0.763, s17 0.748, s29 pend., s42 pend.
+6 blocks, global head, RSD 0.1, DBSCAN + mean, min\_samples 1 (chosen on validation) & 2/4 & 0.553 $\pm$ 0.036* & 0.806 $\pm$ 0.018* & 0.521* & 0.590* & 40.4* & 1.23* \\
+% seeds, mAP@1: s13 0.578, s17 0.527, s29 pend., s42 pend.
+% seeds, mAP@3: s13 0.818, s17 0.793, s29 pend., s42 pend.
+PointNet, dense head, RSD 0.3, DBSCAN + mean (fixed) & 3/3 & 0.113 $\pm$ 0.005 & 0.280 $\pm$ 0.008 & 0.107 & 0.094 & 0.3 & 4.54 \\
+% seeds, mAP@1: s13 0.113, s17 0.108, s29 0.119
+% seeds, mAP@3: s13 0.276, s17 0.289, s29 0.275
+PointNet, dense head, RSD 0.3, slot\_agg\_nms (chosen on validation) & 3/3 & 0.120 $\pm$ 0.002 & 0.276* & 0.105 & 0.086 & 0.1 & 5.35 \\
+% seeds, mAP@1: s13 0.119, s17 0.118, s29 0.122
+% seeds, mAP@3: s13 0.276, s17 pend., s29 pend.
+PointNet, dense head, weighted pooling, DBSCAN + mean (fixed) & 1/1 & 0.077 & 0.194 & 0.080 & 0.068 & 0.1 & 5.08 \\
+% seeds, mAP@1: s13 0.077
+% seeds, mAP@3: s13 0.194
+PointNet, dense head, weighted pooling, slot\_agg\_nms (chosen on validation) & 1/1 & 0.083 & 0.192 & 0.080 & 0.065 & 0.1 & 5.74 \\
+% seeds, mAP@1: s13 0.083
+% seeds, mAP@3: s13 0.192
+\bottomrule
+\end{tabular}
