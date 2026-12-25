@@ -1,8 +1,8 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `98f5e8cdfea42b1f`.
-**BORRADOR: faltan 8 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `0eb711e9ea38c2d5`.
+**BORRADOR: faltan 6 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -37,7 +37,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 
 | `L6-global` (6 blq, cabeza global, RSD 0.1), none (fijo) | 2/4 | s13 0.565 · s17 0.519 · s29 pend. · s42 pend. | 0.542 ± 0.033* | s13 0.763 · s17 0.748 · s29 pend. · s42 pend. | 0.755 ± 0.011* | 0.339* | 0.249* | 0.1* | 6.06* | 0.633* |
 | `L6-global` (6 blq, cabeza global, RSD 0.1), DBSCAN + mean, min_samples 1 (valid) | 2/4 | s13 0.578 · s17 0.527 · s29 pend. · s42 pend. | 0.553 ± 0.036* | s13 0.818 · s17 0.793 · s29 pend. · s42 pend. | 0.806 ± 0.018* | 0.521* | 0.590* | 40.4* | 1.23* | 0.640* |
 | `PND` (PointNet, cabeza densa, RSD 0.3), DBSCAN + mean (fijo) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
-| `PND` (PointNet, cabeza densa, RSD 0.3), slot_agg_nms (valid) | 3/3 | s13 0.119 · s17 0.118 · s29 0.122 | 0.120 ± 0.002 | s13 0.276 · s17 pend. · s29 pend. | 0.276* | 0.105 | 0.086 | 0.1 | 5.35 | 0.294 |
+| `PND` (PointNet, cabeza densa, RSD 0.3), slot_agg_nms (valid) | 3/3 | s13 0.119 · s17 0.118 · s29 0.122 | 0.120 ± 0.002 | s13 0.276 · s17 0.288 · s29 0.271 | 0.279 ± 0.009 | 0.105 | 0.086 | 0.1 | 5.35 | 0.294 |
 | `PND` + pooling ponderado, DBSCAN + mean (fijo) | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
 | `PND` + pooling ponderado, slot_agg_nms (valid) | 1/1 | s13 0.083 | 0.083 | s13 0.192 | 0.192 | 0.080 | 0.065 | 0.1 | 5.74 | 0.261 |
 
@@ -89,5 +89,3 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 - hard_postproceso: no evaluation of L6G_s42_hard100k
 - hard_postproceso: no evaluation of L6G_s29_hard100k_dbscan_ms1
 - hard_postproceso: no evaluation of L6G_s42_hard100k_dbscan_ms1
-- hard_postproceso: PND_s17_hard100k_slotnms has no row at 3 degrees
-- hard_postproceso: PND_s29_hard100k_slotnms has no row at 3 degrees
