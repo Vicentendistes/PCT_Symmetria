@@ -60,6 +60,7 @@ class Model:
     protocol: str = "paper"
     post: tuple | None = None  # None: the fixed one of its head
     first_seed_run: str | None = None  # seed 13 of the fine-tuning has no seed in its name
+    alt_run: str | None = None  # --postprocess-grid variant name (e.g. __none, __dbscan_mean)
 
     @property
     def postprocess(self) -> tuple:
@@ -68,6 +69,12 @@ class Model:
     def run_name(self, seed: int, fold: int) -> str:
         pattern = self.first_seed_run if seed == 13 and self.first_seed_run else self.run
         return pattern.format(s=seed, f=fold)
+
+    def run_names(self, seed: int, fold: int) -> tuple[str, ...]:
+        primary = self.run_name(seed, fold)
+        if self.alt_run:
+            return (primary, self.alt_run.format(s=seed, f=fold))
+        return (primary,)
 
 
 @dataclass(frozen=True)
@@ -100,7 +107,10 @@ E14 = _pct("E14", "6 blq, RSD 0.1", "6 blocks, RSD 0.1", "E14_pct_mha6_rsd01_see
 E16 = _pct("E16", "14 blq, RSD 0.1", "14 blocks, RSD 0.1", "E16_pct_mha14_rsd01_seed_{s}", 14, 0.1)
 E19 = _pct("E19", "14 blq, sin RSD", "14 blocks, no RSD", "E19_pct_mha14_no_rsd_seed_{s}", 14, 0.0)
 E20 = _pct("E20", "14 blq, RSD 0.3", "14 blocks, RSD 0.3", "E20_pct_mha14_rsd03_seed_{s}", 14, 0.3)
-L6G = _pct("L6-global", "6 blq, cabeza global, RSD 0.1", "6 blocks, global head, RSD 0.1", "L6G_s{s}_hard100k", 6, 0.1, SEEDS4, "global")
+L6G = replace(
+    _pct("L6-global", "6 blq, cabeza global, RSD 0.1", "6 blocks, global head, RSD 0.1", "L6G_s{s}_hard100k", 6, 0.1, SEEDS4, "global"),
+    alt_run="L6G_s{s}_hard100k__none",
+)
 WARM = _pct("E16 + warmup5", "14 blq, RSD 0.1, 5 ép de warmup", "14 blocks, RSD 0.1, warmup", "I10_e16_warmup5_200_seed_{s}", 14, 0.1, (13, 17))
 PND = Model("`PND` (PointNet, cabeza densa, RSD 0.3)", "PointNet, dense head, RSD 0.3", "PND_s{s}_hard100k", SEEDS3, "PointNetDense", "dense", 0.3)
 PNG = Model("`PNG` (PointNet, cabeza global, RSD 0.3)", "PointNet, global head, RSD 0.3", "PNG_s{s}_hard100k", SEEDS3, "PointNet", "global", 0.3)
@@ -132,7 +142,9 @@ def _transfer(suffix: str, zero_shot_run: str) -> tuple[Model, ...]:
     )
 
 
-def _both_modes(model: Model, suffix: str, post: tuple, text: str) -> tuple[Model, Model]:
+def _both_modes(
+    model: Model, suffix: str, post: tuple, text: str, *, alt_suffix: str | None = None
+) -> tuple[Model, Model]:
     """The model with the fixed post-processing and with the one chosen on valid."""
     fixed = {"dense": "DBSCAN + mean", "global": "none"}[model.head]
     return (
@@ -142,6 +154,7 @@ def _both_modes(model: Model, suffix: str, post: tuple, text: str) -> tuple[Mode
             label=f"{model.label}, {text} (valid)",
             label_en=f"{model.label_en}, {text} (chosen on validation)".replace("_", "\\_"),
             run=model.run + suffix,
+            alt_run=(model.run + alt_suffix) if alt_suffix else None,
             post=post,
         ),
     )
@@ -166,7 +179,7 @@ TABLES = (
         "Robustness to post-processing, Symmetria Hard-100k test",
         HARD,
         (
-            *_both_modes(L6G, "_dbscan_ms1", DBSCAN_MS1, "DBSCAN + mean, min_samples 1"),
+            *_both_modes(L6G, "_dbscan_ms1", DBSCAN_MS1, "DBSCAN + mean, min_samples 1", alt_suffix="__dbscan_mean"),
             *_both_modes(PND, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
             *_both_modes(PNDW, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
         ),
@@ -277,8 +290,9 @@ def find_rows(rows, model: Model, table: Table, seed: int, fold: int, gaps: list
     """Rows of one checkpoint on one dataset: {tolerance: row or None}."""
     dataset = table.dataset.format(f=fold)
     name = model.run_name(seed, fold)
+    names = set(model.run_names(seed, fold))
     base = _only(
-        [r for r in rows if r["run_name"] == name and r["dataset_name"] == dataset and _num(r["angle_threshold_deg"]) == 1.0],
+        [r for r in rows if r["run_name"] in names and r["dataset_name"] == dataset and _num(r["angle_threshold_deg"]) == 1.0],
         f"{name} on {dataset}",
     )
     if base is None:

@@ -159,3 +159,18 @@ def test_postprocess_chosen_on_valid_is_the_best_of_its_sweep():
 
 def test_main_table_declares_the_planned_seeds():
     assert {m.seeds for m in HARD.models if m.encoder == "PCT_MHA"} == {(13, 17, 29, 42)}
+
+
+def test_alt_run_accepts_postprocess_grid_names_and_rejects_duplicates(tmp_path, rows):
+    from dataclasses import replace
+
+    alt_model = replace(mt.E14, alt_run="E14_pct_mha6_rsd01_seed_{s}__dbscan_mean")
+    alt_table = mt.Table("t", "t", "t", mt.HARD, (alt_model,))
+    renamed = [dict(r) for r in rows]
+    _row(renamed, RUN.format(29))["run_name"] = "E14_pct_mha6_rsd01_seed_29__dbscan_mean"
+    _, gaps = mt.build(_write(tmp_path, renamed), (alt_table,))
+    assert gaps == []
+    # Having both the primary name and the grid-suffixed name for the same seed must fail.
+    renamed.append(dict(_row(rows, RUN.format(29))))
+    with pytest.raises(mt.TableError):
+        mt.build(_write(tmp_path, renamed), (alt_table,))

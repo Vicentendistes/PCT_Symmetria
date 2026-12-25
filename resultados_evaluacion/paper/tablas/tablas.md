@@ -1,8 +1,8 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `0eb711e9ea38c2d5`.
-**BORRADOR: faltan 6 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `0692e63cf53d51cb`.
+**BORRADOR: faltan 3 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -23,7 +23,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `L6-global` (6 blq, cabeza global, RSD 0.1) | 2/4 | s13 0.565 · s17 0.519 · s29 pend. · s42 pend. | 0.542 ± 0.033* | s13 0.763 · s17 0.748 · s29 pend. · s42 pend. | 0.755 ± 0.011* | 0.339* | 0.249* | 0.1* | 6.06* | 0.633* |
+| `L6-global` (6 blq, cabeza global, RSD 0.1) | 3/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 pend. | 0.527 ± 0.035* | s13 0.763 · s17 0.748 · s29 0.768 · s42 pend. | 0.760 ± 0.011* | 0.339* | 0.252* | 0.1* | 5.83* | 0.621* |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
 | `PND` + pooling ponderado | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
 | `PNG` + pooling ponderado | 1/1 | s13 0.090 | 0.090 | s13 0.216 | 0.216 | 0.079 | 0.057 | 0.1 | 8.01 | 0.267 |
@@ -34,8 +34,8 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 
 
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `L6-global` (6 blq, cabeza global, RSD 0.1), none (fijo) | 2/4 | s13 0.565 · s17 0.519 · s29 pend. · s42 pend. | 0.542 ± 0.033* | s13 0.763 · s17 0.748 · s29 pend. · s42 pend. | 0.755 ± 0.011* | 0.339* | 0.249* | 0.1* | 6.06* | 0.633* |
-| `L6-global` (6 blq, cabeza global, RSD 0.1), DBSCAN + mean, min_samples 1 (valid) | 2/4 | s13 0.578 · s17 0.527 · s29 pend. · s42 pend. | 0.553 ± 0.036* | s13 0.818 · s17 0.793 · s29 pend. · s42 pend. | 0.806 ± 0.018* | 0.521* | 0.590* | 40.4* | 1.23* | 0.640* |
+| `L6-global` (6 blq, cabeza global, RSD 0.1), none (fijo) | 3/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 pend. | 0.527 ± 0.035* | s13 0.763 · s17 0.748 · s29 0.768 · s42 pend. | 0.760 ± 0.011* | 0.339* | 0.252* | 0.1* | 5.83* | 0.621* |
+| `L6-global` (6 blq, cabeza global, RSD 0.1), DBSCAN + mean, min_samples 1 (valid) | 3/4 | s13 0.578 · s17 0.527 · s29 0.451 · s42 pend. | 0.519 ± 0.064* | s13 0.818 · s17 0.793 · s29 0.790 · s42 pend. | 0.801 ± 0.016* | 0.496* | 0.562* | 35.8* | 1.31* | 0.610* |
 | `PND` (PointNet, cabeza densa, RSD 0.3), DBSCAN + mean (fijo) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
 | `PND` (PointNet, cabeza densa, RSD 0.3), slot_agg_nms (valid) | 3/3 | s13 0.119 · s17 0.118 · s29 0.122 | 0.120 ± 0.002 | s13 0.276 · s17 0.288 · s29 0.271 | 0.279 ± 0.009 | 0.105 | 0.086 | 0.1 | 5.35 | 0.294 |
 | `PND` + pooling ponderado, DBSCAN + mean (fijo) | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
@@ -83,9 +83,6 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 
 ## Evaluaciones que faltan
 
-- hard_ablaciones: no evaluation of L6G_s29_hard100k
 - hard_ablaciones: no evaluation of L6G_s42_hard100k
-- hard_postproceso: no evaluation of L6G_s29_hard100k
 - hard_postproceso: no evaluation of L6G_s42_hard100k
-- hard_postproceso: no evaluation of L6G_s29_hard100k_dbscan_ms1
 - hard_postproceso: no evaluation of L6G_s42_hard100k_dbscan_ms1
