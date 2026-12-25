@@ -1,0 +1,77 @@
+# Tablas del paper
+
+Generadas por `scripts/make_tables.py`. No editar a mano.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `39546b8eeb180a3e`.
+**BORRADOR: faltan 5 evaluaciones** (`pend.`; `*` = media sin todas las semillas).
+
+Densas: DBSCAN + mean. Globales: sin agrupar. Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
+
+## Symmetria Hard-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `PNG` (PointNet, cabeza global, RSD 0.3) | 3/3 | s13 0.106 · s17 0.111 · s29 0.115 | 0.111 ± 0.005 | s13 0.264 · s17 0.284 · s29 0.284 | 0.277 ± 0.012 | 0.088 | 0.063 | 0.1 | 8.45 | 0.286 |
+| `PND` (PointNet, cabeza densa, RSD 0.3) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
+| `E14` (6 blq, RSD 0.1) | 4/4 | s13 0.343 · s17 0.266 · s29 0.382 · s42 0.373 | 0.341 ± 0.053 | s13 0.598 · s17 0.585 · s29 0.657 · s42 0.604 | 0.611 ± 0.032 | 0.294 | 0.317 | 20.1 | 2.29 | 0.466 |
+| `E19` (14 blq, sin RSD) | 3/4 | s13 0.470 · s17 0.343 · s29 0.342 · s42 pend. | 0.385 ± 0.073* | s13 0.823 · s17 0.602 · s29 0.760 · s42 pend. | 0.728 ± 0.114* | 0.360* | 0.384* | 21.7* | 2.08* | 0.499* |
+| `E16` (14 blq, RSD 0.1) | 3/4 | s13 0.676 · s17 0.228 · s29 pend. · s42 0.389 | 0.431 ± 0.227* | s13 0.832 · s17 pend. · s29 pend. · s42 0.596 | 0.714 ± 0.167* | 0.390* | 0.433* | 29.7* | 1.85* | 0.538* |
+| `E20` (14 blq, RSD 0.3) | 4/4 | s13 0.684 · s17 0.220 · s29 0.757 · s42 0.389 | 0.513 ± 0.252 | s13 0.831 · s17 0.513 · s29 0.841 · s42 0.587 | 0.693 ± 0.168 | 0.468 | 0.529 | 39.3 | 1.35 | 0.609 |
+
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
+
+## Ablaciones en Symmetria Hard-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `L6-global` (6 blq, cabeza global, RSD 0.1) | 2/2 | s13 0.565 · s17 0.519 | 0.542 ± 0.033 | s13 0.763 · s17 0.748 | 0.755 ± 0.011 | 0.339 | 0.249 | 0.1 | 6.06 | 0.633 |
+| `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
+| `PND` + pooling ponderado | 1/1 | s13 0.077 | 0.077 | s13 pend. | pend. | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
+| `PNG` + pooling ponderado | 1/1 | s13 0.090 | 0.090 | s13 pend. | pend. | 0.079 | 0.057 | 0.1 | 8.01 | 0.267 |
+
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.
+
+## Symmetria Intermediate-2-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E20` (14 blq, RSD 0.3) | 4/4 | s13 0.684 · s17 0.214 · s29 0.737 · s42 0.382 | 0.504 ± 0.249 | s13 0.832 · s17 0.516 · s29 0.840 · s42 0.588 | 0.694 ± 0.167 | 0.463 | 0.526 | 38.1 | 1.37 | 0.557 |
+
+n = 8877 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
+
+## ShapeNet-850, test de 3 folds
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E20` tesis, sin ajuste | 1/1 | s13 0.216 | 0.216 | s13 0.506 | 0.506 | 0.128 | 0.081 | 0.1 | 4.02 | 0.216 |
+| `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.312 · s17 0.289 · s29 0.305 | 0.302 ± 0.012 | s13 0.679 · s17 0.648 · s29 0.658 | 0.662 ± 0.016 | 0.174 | 0.113 | 0.3 | 3.64 | 0.302 |
+| Desde cero en ShapeNet | 3/3 | s13 0.004 · s17 0.004 · s29 0.003 | 0.004 ± 0.000 | s13 0.024 · s17 0.037 · s29 0.027 | 0.029 ± 0.007 | 0.001 | 0.000 | 0.0 | 24.21 | 0.004 |
+
+n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+
+## ScanObject sin fondo
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E20` tesis, sin ajuste | 1/1 | s13 0.035 | 0.035 | s13 0.111 | 0.111 | s13 0.151 | 0.151 | 0.053 | 0.034 | 0.0 | 5.28 | 0.111 |
+| `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.066 · s17 0.035 · s29 0.048 | 0.050 ± 0.015 | s13 0.179 · s17 0.164 · s29 0.178 | 0.174 ± 0.008 | s13 0.244 · s17 0.231 · s29 0.236 | 0.237 ± 0.006 | 0.074 | 0.047 | 0.2 | 5.43 | 0.174 |
+| Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.001 ± 0.001 | s13 0.006 · s17 0.008 · s29 0.009 | 0.008 ± 0.001 | s13 0.015 · s17 0.021 · s29 0.021 | 0.019 ± 0.003 | 0.002 | 0.001 | 0.0 | 25.85 | 0.008 |
+
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+
+## ScanObject con fondo
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E20` tesis, sin ajuste | 1/1 | s13 0.009 | 0.009 | s13 0.050 | 0.050 | s13 0.093 | 0.093 | 0.035 | 0.022 | 0.0 | 5.00 | 0.050 |
+| `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.024 · s17 0.022 · s29 0.019 | 0.022 ± 0.002 | s13 0.110 · s17 0.103 · s29 0.099 | 0.104 ± 0.005 | s13 0.156 · s17 0.157 · s29 0.152 | 0.155 ± 0.002 | 0.055 | 0.035 | 0.0 | 5.02 | 0.104 |
+| Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.000 ± 0.000 | s13 0.001 · s17 0.007 · s29 0.004 | 0.004 ± 0.003 | s13 0.005 · s17 0.016 · s29 0.015 | 0.012 ± 0.006 | 0.002 | 0.001 | 0.0 | 25.98 | 0.004 |
+
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+
+## Evaluaciones que faltan
+
+- hard: no evaluation of E19_pct_mha14_no_rsd_seed_42
+- hard: E16_pct_mha14_rsd01_seed_17 has no row at 3 degrees
+- hard: no evaluation of E16_pct_mha14_rsd01_seed_29
+- hard_ablaciones: PNDW_s13_hard100k has no row at 3 degrees
+- hard_ablaciones: PNGW_s13_hard100k has no row at 3 degrees

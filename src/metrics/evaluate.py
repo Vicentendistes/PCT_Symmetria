@@ -59,6 +59,14 @@ from src.metrics.postprocess import (
     VALID_DBSCAN_BACKENDS,
     VALID_POSTPROCESS_MODES,
 )
+from src.metrics.provenance import (
+    RUN_FIELDS,
+    checkpoint_provenance,
+    evaluation_key,
+    infer_split,
+    predictions_provenance,
+    same_metrics,
+)
 from src.utils.traceability import (
     INIT_CHECKPOINT_FIELDS,
     detect_gpu_name,
@@ -152,6 +160,7 @@ EVALUATIONS_CSV_FIELDS = [
     "source_cluster_rep",
     "source_postprocess_origin",
     *INIT_CHECKPOINT_FIELDS,
+    *RUN_FIELDS,  # schema v2.2 (audit M-6)
 ]
 
 
@@ -184,6 +193,26 @@ def infer_dataset_name(dataset_path: Path) -> str:
         if grand:
             return f"{grand}/{base}"
     return base or stem
+
+
+def _refuse_foreign_output(output_dir: Path, dataset_path: Path) -> None:
+    """Raise if ``output_dir`` already holds the evaluation of another dataset or split (audit A-4)."""
+    summary_path = output_dir / "summary.json"
+    if not summary_path.is_file():
+        return
+    try:
+        previous = json.loads(summary_path.read_text(encoding="utf-8"))["traceability"]
+        old_path, old_name = str(previous["dataset_path"]), str(previous["dataset_name"])
+    except (KeyError, TypeError, ValueError):
+        return  # not one of our summaries: nothing to compare with
+    new_name = infer_dataset_name(dataset_path)
+    # Older summaries stored only ``fold_0`` where the current name is ``<dataset>/fold_0``
+    same_name = new_name == old_name or new_name.endswith(f"/{old_name}")
+    if not same_name or infer_split(old_path) != infer_split(dataset_path):
+        raise FileExistsError(
+            f"{output_dir} already holds the evaluation of {old_name!r} ({old_path}); refusing to "
+            f"overwrite it with {new_name!r}. Use another --output-dir."
+        )
 
 
 def infer_run_name(
@@ -232,6 +261,8 @@ def build_summary_payload(
     timestamp_utc: str,
     init_checkpoint: dict[str, Any] | None = None,
     postprocess_variant: str | None = None,
+    run_info: dict[str, Any] | None = None,
+    predictions_sha256: str | None = None,
 ) -> dict[str, Any]:
     n_shapes = len(adapter_result.records)
     gpu_name = adapter_result.gpu_name
@@ -290,6 +321,7 @@ def build_summary_payload(
             "predictions_path": (
                 str(predictions_path.resolve()) if predictions_path else None
             ),
+            "predictions_sha256": predictions_sha256,
             "missing_external_ids": adapter_result.missing_external_ids,
             "extra_external_ids": adapter_result.extra_external_ids,
             "git_commit": git_commit,
@@ -299,6 +331,10 @@ def build_summary_payload(
                 if init_checkpoint
                 else None
             ),
+        },
+        "run": {
+            **{k: (run_info or {}).get(k) for k in RUN_FIELDS if k not in ("split", "predictions_sha256")},
+            "split": infer_split(dataset_path),
         },
         "postprocess_variant": postprocess_variant,
         "gt_dedup": {
@@ -420,44 +456,67 @@ def build_csv_row(summary: dict[str, Any], summary_json_path: Path | None) -> di
         "source_cluster_rep": _fmt(src_pp.get("cluster_rep")),
         "source_postprocess_origin": _fmt(src_pp.get("origin")),
         **{k: _fmt(init_ckpt.get(k)) for k in INIT_CHECKPOINT_FIELDS},
+        **{k: _fmt((summary.get("run") or {}).get(k)) for k in RUN_FIELDS if k != "predictions_sha256"},
+        "predictions_sha256": _fmt(tr.get("predictions_sha256")),
     }
 
 
-def _upgrade_csv_header(csv_path: Path) -> None:
-    """Rewrite ``csv_path`` with the current header, padding old rows with empty values."""
-    with csv_path.open("r", encoding="utf-8", newline="") as fh:
-        old_rows = list(csv.DictReader(fh))
+def _write_csv_rows(csv_path: Path, rows: list[dict[str, Any]]) -> None:
+    """Atomically rewrite ``csv_path`` with the current header, padding missing columns."""
     tmp_path = csv_path.with_suffix(csv_path.suffix + ".tmp")
     with tmp_path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=EVALUATIONS_CSV_FIELDS)
         writer.writeheader()
-        for row in old_rows:
-            writer.writerow(row)
+        writer.writerows(rows)
     os.replace(tmp_path, csv_path)
 
 
-def append_evaluation_csv(csv_path: Path, row: dict[str, Any]) -> None:
+def append_evaluation_csv(csv_path: Path, row: dict[str, Any], *, on_duplicate: str = "error") -> str:
+    """Add ``row``; returns ``"appended"``, ``"unchanged"`` or ``"replaced"``.
+
+    Rows are unique by ``evaluation_key``. Repeating an evaluation with the same metrics is a no-op;
+    with different metrics it raises, unless ``on_duplicate="replace"``.
+    """
+    if on_duplicate not in ("error", "replace"):
+        raise ValueError(f"Invalid on_duplicate={on_duplicate!r}; expected 'error' or 'replace'.")
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    file_exists = csv_path.exists() and csv_path.stat().st_size > 0
-    if file_exists:
-        with csv_path.open("r", encoding="utf-8", newline="") as fh:
-            existing_header = next(csv.reader(fh), [])
-        if existing_header != EVALUATIONS_CSV_FIELDS:
-            # Older CSVs whose header is a strict prefix of the current schema are upgraded in
-            # place (old rows get empty values for the new columns). Anything else is rejected.
-            n_old = len(existing_header)
-            if n_old < len(EVALUATIONS_CSV_FIELDS) and EVALUATIONS_CSV_FIELDS[:n_old] == existing_header:
-                _upgrade_csv_header(csv_path)
-            else:
-                raise ValueError(
-                    f"CSV schema mismatch in {csv_path}: existing header has "
-                    f"{len(existing_header)} columns, expected {len(EVALUATIONS_CSV_FIELDS)}."
-                )
+    if not (csv_path.exists() and csv_path.stat().st_size > 0):
+        _write_csv_rows(csv_path, [row])
+        return "appended"
+
+    with csv_path.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        header, rows = list(reader.fieldnames or []), list(reader)
+    # Older CSVs whose header is a strict prefix of the current schema are upgraded in place (old
+    # rows get empty values for the new columns). Anything else is rejected.
+    if EVALUATIONS_CSV_FIELDS[: len(header)] != header:
+        raise ValueError(
+            f"CSV schema mismatch in {csv_path}: existing header has "
+            f"{len(header)} columns, expected {len(EVALUATIONS_CSV_FIELDS)}."
+        )
+
+    key = evaluation_key(row)
+    duplicates = [i for i, old in enumerate(rows) if evaluation_key(old) == key]
+    if duplicates:
+        old = rows[duplicates[0]]
+        if same_metrics(old, row):
+            return "unchanged"
+        if on_duplicate == "error":
+            raise ValueError(
+                f"{csv_path} already has this evaluation with different metrics: "
+                f"{old['run_name']!r} on {old['dataset_name']!r} ({old['timestamp_utc']}). "
+                "Pass --csv-on-duplicate replace to overwrite it."
+            )
+        rows[duplicates[0]] = row
+        _write_csv_rows(csv_path, rows)
+        return "replaced"
+
+    if header != EVALUATIONS_CSV_FIELDS:
+        _write_csv_rows(csv_path, [*rows, row])
+        return "appended"
     with csv_path.open("a", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=EVALUATIONS_CSV_FIELDS)
-        if not file_exists:
-            writer.writeheader()
-        writer.writerow(row)
+        csv.DictWriter(fh, fieldnames=EVALUATIONS_CSV_FIELDS).writerow(row)
+    return "appended"
 
 
 def write_per_shape_csv(output_path: Path, records: list[Any]) -> None:
@@ -691,9 +750,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Fail if any HDF5 shape_id is missing from external predictions.",
     )
     parser.add_argument(
+        "--csv-on-duplicate",
+        default="error",
+        choices=("error", "replace"),
+        help="What to do when --append-csv already has this evaluation with different metrics.",
+    )
+    parser.add_argument(
+        "--protocol",
+        default=None,
+        help="Training protocol of the checkpoint (default: inferred from its run folder).",
+    )
+    parser.add_argument(
+        "--allow-train-split",
+        action="store_true",
+        help="Allow evaluating on train.h5 (refused by default).",
+    )
+    parser.add_argument(
         "--save-predictions",
         action="store_true",
         help=(
+            "Always on for valid.h5. "
             "Save predictions as predictions.npz in --output-dir (post-processed planes "
             "for dense models; raw M candidate planes with confidences for pointnet_global)."
         ),
@@ -764,6 +840,13 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     dataset_path = args.dataset.expanduser()
     if not dataset_path.exists():
         raise FileNotFoundError(f"Dataset HDF5 not found: {dataset_path}")
+    split = infer_split(dataset_path)
+    if split == "train" and not getattr(args, "allow_train_split", False):
+        raise ValueError(
+            f"{dataset_path} is the training split. Pass --allow-train-split if that is intended."
+        )
+    # Thresholds and post-processing may only be chosen on valid, so its predictions are always kept.
+    save_predictions = bool(args.save_predictions) or split == "valid"
 
     model_type = args.model_type
     detected_head_type = "dense"
@@ -812,11 +895,27 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                 "do not combine it with explicit --postprocess/--cluster-rep."
             )
 
+    output_root = args.output_dir.expanduser()
+    for label in [postprocess_variant_label(m, r) for m, r in grid_variants or []] or [""]:
+        _refuse_foreign_output(output_root / label, dataset_path)
+
     init_checkpoint = _load_init_checkpoint(getattr(args, "init_checkpoint_json", None))
     workers = parse_workers(str(args.workers))
     checkpoint_sha256: str | None = None
     if args.checkpoint is not None and not args.skip_sha256:
         checkpoint_sha256 = compute_file_sha256(args.checkpoint)
+
+    source_predictions_sha256: str | None = None
+    if model_type == "external":
+        # Planes saved by this evaluator: recover the checkpoint that produced them.
+        source_predictions_sha256 = compute_file_sha256(args.predictions)
+        source = predictions_provenance(args.predictions, source_predictions_sha256)
+        checkpoint_sha256 = source.get("checkpoint_sha256")
+        run_info = dict(source.get("run") or {})
+    else:
+        run_info = checkpoint_provenance(args.checkpoint)
+    if getattr(args, "protocol", None):
+        run_info["protocol"] = args.protocol
 
     # ``results`` holds one (label, postprocess_params, adapter_result) per emitted run.
     results: list[tuple[str | None, dict[str, Any], AdapterRunResult]] = []
@@ -830,7 +929,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             amp_mode=args.amp,
             allow_tf32=args.tf32,
             max_shapes=args.max_shapes,
-            save_predictions=args.save_predictions,
+            save_predictions=save_predictions,
             show_progress=not args.quiet,
         )
 
@@ -885,7 +984,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                     amp_mode=args.amp,
                     allow_tf32=args.tf32,
                     max_shapes=args.max_shapes,
-                    save_predictions=args.save_predictions,
+                    save_predictions=save_predictions,
                     show_progress=not args.quiet,
                 ),
             )
@@ -906,7 +1005,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                     eval_kwargs=eval_kwargs,
                     max_shapes=args.max_shapes,
                     strict_ids=args.strict_external,
-                    save_predictions=args.save_predictions,
+                    save_predictions=save_predictions,
                     show_progress=not args.quiet,
                 ),
             )
@@ -918,7 +1017,6 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     )
     git_commit, git_dirty = get_git_info()
     timestamp_utc = datetime.now(timezone.utc).isoformat()
-    output_root = args.output_dir.expanduser()
     runtime_config = {
         "batch_size": args.batch_size if model_type != "external" else None,
         "workers": workers if model_type == "dense" else 0,
@@ -939,6 +1037,17 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             exclude_categories=args.exclude_categories,
         )
         run_name = base_run_name if label is None else f"{base_run_name}__{label}"
+        output_dir = output_root if label is None else output_root / label
+        output_dir.mkdir(parents=True, exist_ok=True)
+        predictions_sha256 = source_predictions_sha256
+        if save_predictions:
+            saved = save_predictions_npz(
+                output_dir / "predictions.npz",
+                adapter_result.saved_shape_ids,
+                adapter_result.saved_planes,
+                postprocess_params=postprocess_params if model_type != "external" else None,
+            )
+            predictions_sha256 = predictions_sha256 or compute_file_sha256(saved)
         summary = build_summary_payload(
             run_name=run_name,
             adapter_result=adapter_result,
@@ -958,36 +1067,30 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             timestamp_utc=timestamp_utc,
             init_checkpoint=init_checkpoint,
             postprocess_variant=label,
+            run_info=run_info,
+            predictions_sha256=predictions_sha256,
         )
 
-        output_dir = output_root if label is None else output_root / label
-        output_dir.mkdir(parents=True, exist_ok=True)
         summary_path = output_dir / "summary.json"
         summary_path.write_text(
             json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
 
-        if args.save_predictions:
-            save_predictions_npz(
-                output_dir / "predictions.npz",
-                adapter_result.saved_shape_ids,
-                adapter_result.saved_planes,
-                postprocess_params=postprocess_params if model_type != "external" else None,
-            )
-
         if args.save_per_shape:
             write_per_shape_csv(output_dir / "per_shape.csv", adapter_result.records)
 
         if args.append_csv is not None:
             csv_row = build_csv_row(summary, summary_path)
-            append_evaluation_csv(args.append_csv.expanduser(), csv_row)
+            csv_result = append_evaluation_csv(
+                args.append_csv.expanduser(), csv_row, on_duplicate=args.csv_on_duplicate
+            )
 
         if not args.quiet:
             print_report(summary)
             print(f"Saved summary to: {summary_path.resolve()}")
             if args.append_csv is not None:
-                print(f"Appended row to:  {args.append_csv.expanduser().resolve()}")
+                print(f"CSV row {csv_result}: {args.append_csv.expanduser().resolve()}")
         summaries[label or ""] = summary
 
     if grid_variants is None:
