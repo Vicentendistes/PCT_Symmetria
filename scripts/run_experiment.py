@@ -1188,6 +1188,9 @@ def run_post_train_evaluations(
             run_id.replace("/", "_"),
             "--append-csv",
             str(eval_csv),
+            # The run's own CSV follows eval/<dataset>/, which a re-run overwrites too
+            "--csv-on-duplicate",
+            "replace",
             "--device",
             device,
             "--amp",
