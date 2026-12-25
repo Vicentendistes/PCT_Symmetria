@@ -1092,19 +1092,53 @@ def build_monitor_callback(
 # ---------------------------------------------------------------------------
 
 
+# The only files a dataset *folder* may resolve to. Anything else is an error: picking "the first
+# .h5" silently evaluated on train.h5 when test.h5 was missing (audit M-10).
+EVAL_H5_NAMES = ("test.h5", "shapenet.h5", "scanobject.h5", "scanobject_bg.h5")
+VALID_SUFFIX = ":valid"
+
+
 def _resolve_eval_h5(dataset_spec: str, *, cache_root: Path, data_root: Path) -> tuple[str, Path]:
+    """Resolve one ``--eval-datasets`` item to ``(output folder name, .h5 path)``.
+
+    Accepts a dataset name/folder (its test file), ``<dataset>:valid`` (its ``valid.h5``) or an
+    explicit ``.h5`` file. The folder name carries the split unless it is the test one, so
+    ``valid.h5`` can never overwrite the results of ``test.h5`` (audit A-4).
+    """
     p = Path(dataset_spec).expanduser()
     if p.is_file():
-        return (p.parent.name or p.stem, p)
-    local_dir, _ = prepare_local_dataset_cache(dataset_spec, cache_root=cache_root, data_root=data_root)
-    for fname in ("test.h5", "shapenet.h5", "scanobject.h5", "scanobject_bg.h5"):
+        if p.stem.casefold() == "train":
+            raise ValueError(f"Prohibido evaluar sobre el split de entrenamiento (train): {p}")
+        parent = p.parent.name
+        if not parent:
+            return (p.stem, p)
+        return (parent if p.stem == "test" else f"{parent}_{p.stem}", p)
+
+    want_valid = dataset_spec.endswith(VALID_SUFFIX)
+    name = dataset_spec[: -len(VALID_SUFFIX)] if want_valid else dataset_spec
+    allowed = ("valid.h5",) if want_valid else EVAL_H5_NAMES
+    local_dir, _ = prepare_local_dataset_cache(name, cache_root=cache_root, data_root=data_root)
+    for fname in allowed:
         cand = local_dir / fname
         if cand.is_file():
-            return (local_dir.name, cand)
-    h5s = sorted(local_dir.glob("*.h5"))
-    if h5s:
-        return (local_dir.name, h5s[0])
-    raise FileNotFoundError(f"No se encontró archivo .h5 de evaluación en {local_dir}")
+            return (f"{local_dir.name}_valid" if want_valid else local_dir.name, cand)
+    found = ", ".join(sorted(f.name for f in local_dir.glob("*.h5"))) or "ninguno"
+    raise FileNotFoundError(
+        f"{local_dir} no tiene archivo de evaluación ({' / '.join(allowed)}); archivos .h5: {found}. "
+        "No se usa ningún otro split como reemplazo."
+    )
+
+
+def select_eval_checkpoint(best_model_path: str | None, ckpt_dir: Path) -> Path:
+    """Checkpoint with the lowest ``val_loss``; raises instead of falling back to ``last.ckpt``."""
+    candidates = ([Path(best_model_path)] if best_model_path else []) + [ckpt_dir / "best.ckpt"]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    raise FileNotFoundError(
+        f"No existe best.ckpt (buscado en {', '.join(map(str, candidates))}). No se evalúa last.ckpt "
+        "en su lugar; el entrenamiento queda intacto en la carpeta de checkpoints."
+    )
 
 
 def run_post_train_evaluations(
@@ -1131,8 +1165,17 @@ def run_post_train_evaluations(
 
     summary_paths: list[Path] = []
     eval_csv = run_dir / "evaluations.csv"
+    # Resolve everything first: a missing split or a folder collision must fail before any inference.
+    resolved: dict[str, Path] = {}
     for ds_spec in eval_datasets:
         ds_name, h5_path = _resolve_eval_h5(ds_spec, cache_root=cache_root, data_root=data_root)
+        if ds_name in resolved:
+            raise ValueError(
+                f"{resolved[ds_name]} y {h5_path} escribirían en la misma carpeta eval/{ds_name}; "
+                "evalúalos por separado."
+            )
+        resolved[ds_name] = h5_path
+    for ds_name, h5_path in resolved.items():
         out_dir = run_dir / "eval" / ds_name
         argv = [
             "--checkpoint",
@@ -1184,7 +1227,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-dir", type=Path, required=True, help="Run output directory")
     p.add_argument("--cache-dir", type=Path, default=Path.home() / "paper_cache", help="Local HDF5 cache root")
     p.add_argument("--data-root", type=Path, default=Path("/data/vimunoz"), help="Read-only dataset source root")
-    p.add_argument("--eval-datasets", default="", help="Comma-separated datasets to evaluate post-train")
+    p.add_argument(
+        "--eval-datasets",
+        default="",
+        help="Comma-separated datasets to evaluate post-train (their test split; '<dataset>:valid' for valid.h5)",
+    )
     p.add_argument(
         "--eval-postprocess",
         default="auto",
@@ -1541,13 +1588,9 @@ def run_experiment(args: argparse.Namespace) -> int:
         if getattr(trainer, "interrupted", False):
             raise KeyboardInterrupt("trainer.interrupted=True (SIGINT/SIGTERM durante fit); run incompleto")
 
-        # Choose best checkpoint for evaluation
-        best_ckpt = Path(ckpt_callback.best_model_path) if ckpt_callback.best_model_path else (ckpt_dir / "best.ckpt")
-        if not best_ckpt.is_file():
-            best_ckpt = ckpt_dir / "last.ckpt"
-
         # 7. Automatic post-train unified evaluation
-        if not args.skip_eval and best_ckpt.is_file():
+        if not args.skip_eval:
+            best_ckpt = select_eval_checkpoint(ckpt_callback.best_model_path, ckpt_dir)
             status.state = "evaluating"
             status.updated_utc = utc_now_iso()
             atomic_write_json(run_dir / "status.json", status.to_dict())

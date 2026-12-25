@@ -36,6 +36,7 @@ import argparse
 import csv
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -184,6 +185,33 @@ def infer_dataset_name(dataset_path: Path) -> str:
         if grand:
             return f"{grand}/{base}"
     return base or stem
+
+
+def infer_split(dataset_path: str | Path) -> str:
+    """``train`` / ``valid`` / ``test`` from the file name, or ``full`` for single-file datasets."""
+    name = re.split(r"[\\/]", str(dataset_path))[-1]
+    stem = name.rsplit(".", 1)[0].casefold()
+    return stem if stem in ("train", "valid", "test") else "full"
+
+
+def _refuse_foreign_output(output_dir: Path, dataset_path: Path) -> None:
+    """Raise if ``output_dir`` already holds the evaluation of another dataset or split (audit A-4)."""
+    summary_path = output_dir / "summary.json"
+    if not summary_path.is_file():
+        return
+    try:
+        previous = json.loads(summary_path.read_text(encoding="utf-8"))["traceability"]
+        old_path, old_name = str(previous["dataset_path"]), str(previous["dataset_name"])
+    except (KeyError, TypeError, ValueError):
+        return  # not one of our summaries: nothing to compare with
+    new_name = infer_dataset_name(dataset_path)
+    # Older summaries stored only ``fold_0`` where the current name is ``<dataset>/fold_0``
+    same_name = new_name == old_name or new_name.endswith(f"/{old_name}")
+    if not same_name or infer_split(old_path) != infer_split(dataset_path):
+        raise FileExistsError(
+            f"{output_dir} already holds the evaluation of {old_name!r} ({old_path}); refusing to "
+            f"overwrite it with {new_name!r}. Use another --output-dir."
+        )
 
 
 def infer_run_name(
@@ -691,9 +719,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Fail if any HDF5 shape_id is missing from external predictions.",
     )
     parser.add_argument(
+        "--allow-train-split",
+        action="store_true",
+        help="Allow evaluating on train.h5 (refused by default).",
+    )
+    parser.add_argument(
         "--save-predictions",
         action="store_true",
         help=(
+            "Always on for valid.h5. "
             "Save predictions as predictions.npz in --output-dir (post-processed planes "
             "for dense models; raw M candidate planes with confidences for pointnet_global)."
         ),
@@ -764,6 +798,13 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     dataset_path = args.dataset.expanduser()
     if not dataset_path.exists():
         raise FileNotFoundError(f"Dataset HDF5 not found: {dataset_path}")
+    split = infer_split(dataset_path)
+    if split == "train" and not getattr(args, "allow_train_split", False):
+        raise ValueError(
+            f"{dataset_path} is the training split. Pass --allow-train-split if that is intended."
+        )
+    # Thresholds and post-processing may only be chosen on valid, so its predictions are always kept.
+    save_predictions = bool(args.save_predictions) or split == "valid"
 
     model_type = args.model_type
     detected_head_type = "dense"
@@ -812,6 +853,10 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                 "do not combine it with explicit --postprocess/--cluster-rep."
             )
 
+    output_root = args.output_dir.expanduser()
+    for label in [postprocess_variant_label(m, r) for m, r in grid_variants or []] or [""]:
+        _refuse_foreign_output(output_root / label, dataset_path)
+
     init_checkpoint = _load_init_checkpoint(getattr(args, "init_checkpoint_json", None))
     workers = parse_workers(str(args.workers))
     checkpoint_sha256: str | None = None
@@ -830,7 +875,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             amp_mode=args.amp,
             allow_tf32=args.tf32,
             max_shapes=args.max_shapes,
-            save_predictions=args.save_predictions,
+            save_predictions=save_predictions,
             show_progress=not args.quiet,
         )
 
@@ -885,7 +930,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                     amp_mode=args.amp,
                     allow_tf32=args.tf32,
                     max_shapes=args.max_shapes,
-                    save_predictions=args.save_predictions,
+                    save_predictions=save_predictions,
                     show_progress=not args.quiet,
                 ),
             )
@@ -906,7 +951,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
                     eval_kwargs=eval_kwargs,
                     max_shapes=args.max_shapes,
                     strict_ids=args.strict_external,
-                    save_predictions=args.save_predictions,
+                    save_predictions=save_predictions,
                     show_progress=not args.quiet,
                 ),
             )
@@ -918,7 +963,6 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     )
     git_commit, git_dirty = get_git_info()
     timestamp_utc = datetime.now(timezone.utc).isoformat()
-    output_root = args.output_dir.expanduser()
     runtime_config = {
         "batch_size": args.batch_size if model_type != "external" else None,
         "workers": workers if model_type == "dense" else 0,
@@ -968,7 +1012,7 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
             encoding="utf-8",
         )
 
-        if args.save_predictions:
+        if save_predictions:
             save_predictions_npz(
                 output_dir / "predictions.npz",
                 adapter_result.saved_shape_ids,
