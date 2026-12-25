@@ -245,6 +245,30 @@ def check_hard_blacklist(hostname: str, gpu_index: int) -> None:
         raise RuntimeError(f"Bloqueo duro de seguridad en {key[0]}:GPU {key[1]} — {HARD_BLOCKED_GPUS[key]}")
 
 
+def pin_visible_gpu(gpu_index: int, env: Any = None) -> str | None:
+    """Make `--gpu` the only GPU this process can see; return an error message on conflict.
+
+    The Trainer always uses `devices=[0]`, so without the mask `--gpu 1` passes the pre-flight of
+    GPU 1 and then trains on GPU 0. Inside a SLURM job the scheduler owns CUDA_VISIBLE_DEVICES
+    (our jobs pass `--gpu 0` whatever GPU they were given), so it is never touched there.
+    """
+    env = os.environ if env is None else env
+    if gpu_index < 0 or env.get("SLURM_JOB_ID"):
+        return None
+    visible = env.get("CUDA_VISIBLE_DEVICES")
+    if visible is None:
+        env["CUDA_VISIBLE_DEVICES"] = str(int(gpu_index))
+        env.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")  # same numbering as nvidia-smi
+        return None
+    if visible.strip() == str(int(gpu_index)):
+        env.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+        return None
+    return (
+        f"--gpu {gpu_index} no coincide con CUDA_VISIBLE_DEVICES={visible!r}: se revisaría una GPU y se "
+        "usaría otra. Deja la variable sin definir o ponle el mismo índice."
+    )
+
+
 def check_free_disk_gb(target_path: Path, min_free_gb: float) -> float:
     probe = target_path
     while not probe.exists() and probe.parent != probe:
@@ -454,6 +478,19 @@ def dataset_cache_key(dataset_arg: str) -> str:
     return dataset_arg.strip().strip("/")
 
 
+def locate_dataset(dataset_arg: str, *, cache_root: Path, data_root: Path) -> Path:
+    """Read-only counterpart of `prepare_local_dataset_cache` (for --dry-run): no copy, no lock."""
+    raw_path = Path(dataset_arg).expanduser()
+    dataset_name = dataset_cache_key(dataset_arg)
+    src_dir = raw_path if raw_path.is_dir() else (data_root / dataset_name)
+    dst_dir = cache_root.expanduser() / dataset_name
+    if src_dir.is_dir() and any(src_dir.glob("*.h5")):
+        return src_dir
+    if _is_cache_ready(dst_dir):
+        return dst_dir
+    raise FileNotFoundError(f"No se encontró el dataset {dataset_name!r} ni en caché ({dst_dir}) ni en {src_dir}.")
+
+
 def prepare_local_dataset_cache(
     dataset_arg: str,
     *,
@@ -601,6 +638,12 @@ def resolve_resume_checkpoint(resume_arg: str | None, run_dir: Path) -> Path | N
         if step is not None and step > best_step:
             best_step = step
             best_path = cand
+    if candidates and best_path is None:
+        # Returning None here would silently start from scratch on top of a damaged run.
+        raise RuntimeError(
+            f"--resume auto: hay {len(candidates)} checkpoint(s) en {run_dir} pero ninguno es legible. "
+            "Recupera una copia, o usa --overwrite (sin --resume) para archivarlos y empezar de cero."
+        )
     return best_path
 
 
@@ -844,6 +887,21 @@ def _instantiate_from_spec(spec: Any) -> Any:
     return _coerce_yaml_sci_float(spec)
 
 
+_QUOTED_BOOLEANS = {"true", "false", "yes", "no", "on", "off"}
+
+
+def reject_quoted_booleans(node: Any, path: str = "") -> None:
+    """Fail on `key: "false"`: a non-empty string is truthy, so it would switch the option ON."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            reject_quoted_booleans(value, f"{path}.{key}" if path else str(key))
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            reject_quoted_booleans(value, f"{path}[{i}]")
+    elif isinstance(node, str) and node.strip().lower() in _QUOTED_BOOLEANS:
+        raise ValueError(f"{path}: el texto {node!r} no es un booleano. Escríbelo sin comillas en el YAML.")
+
+
 def resolve_training_config(
     raw_cfg: dict[str, Any],
     *,
@@ -856,6 +914,7 @@ def resolve_training_config(
     accelerator: str | None = None,
     data_seed: int | None = None,
 ) -> dict[str, Any]:
+    reject_quoted_booleans(raw_cfg)
     cfg = json.loads(json.dumps(raw_cfg))  # deep copy plain YAML structures
     cfg["seed_everything"] = int(seed)
     if data_seed is not None:
@@ -919,6 +978,66 @@ def append_metrics_row(csv_path: Path, row: dict[str, Any]) -> None:
         if need_header:
             writer.writeheader()
         writer.writerow({k: row.get(k, "") for k in fieldnames})
+
+
+def build_checkpoint_callback(ckpt_dir: Path) -> Any:
+    """ModelCheckpoint (best.ckpt + last.ckpt) that survives resuming in a different folder.
+
+    Lightning drops the best score when `dirpath` changed since the checkpoint was written, so the
+    first epoch after moving a run to another node replaced `best.ckpt` even if it was worse.
+    """
+    import torch
+    from lightning.pytorch.callbacks import ModelCheckpoint
+
+    class RelocatableModelCheckpoint(ModelCheckpoint):
+        @property
+        def state_key(self) -> str:
+            # The key includes the class name: keep the original so existing checkpoints match.
+            return super().state_key.replace(type(self).__qualname__, "ModelCheckpoint", 1)
+
+        def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+            if state_dict.get("dirpath", self.dirpath) != self.dirpath:
+                state_dict = self._relocated(state_dict)
+            super().load_state_dict(state_dict)
+
+        def _relocated(self, state: dict[str, Any]) -> dict[str, Any]:
+            new_best = Path(self.dirpath) / "best.ckpt"
+            score = state.get("best_model_score")
+            if new_best.is_file():
+                # The file in this folder may be an older copy than the one `state` remembers.
+                own = torch.load(new_best, map_location="cpu", weights_only=False).get("callbacks", {})
+                score = own.get(self.state_key, {}).get("best_model_score", score)
+            else:
+                old_best = Path(state.get("best_model_path") or "")
+                if not old_best.is_file():
+                    return state  # nothing to protect: Lightning warns and starts a new best
+                new_best.parent.mkdir(parents=True, exist_ok=True)
+                tmp = new_best.with_name(".best.ckpt.tmp")
+                shutil.copy2(old_best, tmp)
+                os.replace(tmp, new_best)
+            if score is None:
+                return state
+            best = str(new_best)
+            return {
+                **state,
+                "dirpath": self.dirpath,
+                "best_model_score": score,
+                "best_model_path": best,
+                "kth_best_model_path": best,
+                "kth_value": score,
+                "best_k_models": {best: score},
+                "last_model_path": str(Path(self.dirpath) / "last.ckpt"),
+            }
+
+    return RelocatableModelCheckpoint(
+        dirpath=str(ckpt_dir),
+        filename="best",
+        monitor="val_loss",
+        mode="min",
+        save_top_k=1,
+        save_last=True,
+        enable_version_counter=False,
+    )
 
 
 def build_monitor_callback(
@@ -1252,6 +1371,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="With --resume auto, train again even if status.json says finished (default: skip, exit 0)",
     )
     p.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Start from scratch in a run dir that already has checkpoints; the old run is moved to _prev_<utc>/",
+    )
+    p.add_argument(
         "--init-from-checkpoint",
         default=None,
         help="Load model weights only (state_dict, strict=True) for fine-tuning; ignored if --resume finds a run checkpoint",
@@ -1275,7 +1399,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--precision", default=None, help="Override trainer.precision (e.g. bf16-mixed, 32-true)")
     p.add_argument("--batch-size", type=int, default=None, help="Override data.batch_size")
     p.add_argument("--accumulate-grad-batches", type=int, default=None, help="Override trainer.accumulate_grad_batches")
-    p.add_argument("--max-epochs", type=int, default=None, help="Override trainer.max_epochs")
+    p.add_argument(
+        "--max-epochs",
+        type=int,
+        default=None,
+        help="Override trainer.max_epochs. When extending a run the LR stays at its floor past the original schedule",
+    )
     p.add_argument(
         "--data-seed",
         type=int,
@@ -1286,7 +1415,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip-preflight", action="store_true", help="Skip live nvidia-smi pre-flight (hard blacklist still enforced)")
     p.add_argument("--skip-eval", action="store_true", help="Skip post-train unified evaluation")
     p.add_argument("--skip-hub-sync", action="store_true", help="Skip pushing finished run to hubs")
-    p.add_argument("--dry-run", action="store_true", help="Run pre-flight, cache, and config resolution without training")
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Check pre-flight, dataset, config and resume checkpoint; writes nothing and does not train",
+    )
     return p
 
 
@@ -1359,10 +1492,97 @@ def finished_run_skip_reason(run_dir: Path, args: argparse.Namespace) -> str | N
     )
 
 
+def existing_checkpoints_reason(run_dir: Path, args: argparse.Namespace) -> str | None:
+    """Why this launch would destroy the checkpoints already in run_dir, or None to proceed.
+
+    A launch without `--resume` trains from scratch and its first epoch replaces `best.ckpt`.
+    """
+    if args.overwrite and args.resume:
+        return "--overwrite empieza de cero y --resume continúa: usa solo uno."
+    found = sorted((run_dir / "checkpoints").glob("*.ckpt")) + sorted((run_dir / "recovery").glob("*.ckpt"))
+    if not found or args.overwrite:
+        return None
+    resume = (args.resume or "").strip()
+    if resume.lower() == "auto":
+        return None
+    if resume and run_dir.resolve() in Path(resume).expanduser().resolve().parents:
+        return None
+    names = ", ".join(p.relative_to(run_dir).as_posix() for p in found[:4])
+    how = "el checkpoint de --resume está fuera de esta carpeta" if resume else "no se pasó --resume"
+    return (
+        f"{run_dir} ya tiene checkpoints ({names}) y {how}: se perdería best.ckpt. "
+        "Usa --resume auto para continuar, u --overwrite para archivar lo anterior y empezar de cero."
+    )
+
+
+def archive_previous_run(run_dir: Path) -> Path | None:
+    """Move everything in run_dir to run_dir/_prev_<utc>/ (for --overwrite). Nothing is deleted."""
+    old = [p for p in run_dir.iterdir() if p.name != ".run.lock" and not p.name.startswith("_prev_")]
+    if not old:
+        return None
+    dest = run_dir / f"_prev_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
+    dest.mkdir()
+    for item in old:
+        item.rename(dest / item.name)
+    return dest
+
+
+def dry_run_experiment(args: argparse.Namespace, run_dir: Path, run_id: str) -> int:
+    """Everything a launch would check, without writing a single file.
+
+    A dry run used to leave `state=finished` in status.json, and the real launch with
+    `--resume auto` then skipped the run as already done.
+    """
+    try:
+        reason = foreign_run_dir_reason(run_dir, run_id) or existing_checkpoints_reason(run_dir, args)
+        if reason is not None:
+            raise RuntimeError(reason)
+        run_preflight(
+            hostname=short_hostname(),
+            gpu_index=args.gpu,
+            run_dir=run_dir,
+            config_path=args.config.expanduser(),
+            min_free_gb=args.min_free_gb,
+            skip_gpu_check=args.skip_preflight or args.accelerator == "cpu" or args.gpu < 0,
+        )
+        dataset_dir = locate_dataset(args.dataset, cache_root=args.cache_dir, data_root=args.data_root)
+        resolve_training_config(
+            yaml.safe_load(args.config.expanduser().read_text(encoding="utf-8")) or {},
+            seed=args.seed,
+            dataset_path=dataset_dir,
+            precision=args.precision,
+            batch_size=args.batch_size,
+            accumulate_grad_batches=args.accumulate_grad_batches,
+            max_epochs=args.max_epochs,
+            accelerator=args.accelerator,
+            data_seed=args.data_seed,
+        )
+        resume_ckpt = resolve_resume_checkpoint(args.resume, run_dir)
+        if args.init_from_checkpoint and resume_ckpt is None:
+            init = Path(args.init_from_checkpoint).expanduser()
+            if _read_checkpoint_step(init) is None:
+                raise RuntimeError(f"Checkpoint inválido o ilegible para --init-from-checkpoint: {init}")
+    except Exception as exc:
+        print(f"[DRY-RUN ERROR] {run_id}: {exc}", file=sys.stderr)
+        return 1
+    skip_reason = finished_run_skip_reason(run_dir, args)
+    if skip_reason is not None:
+        print(f"[DRY-RUN] {run_id}: el lanzamiento real se saltaría: {skip_reason}")
+        return 0
+    print(f"[DRY-RUN OK] run_id={run_id} dataset={dataset_dir} resume={resume_ckpt}")
+    return 0
+
+
 def run_experiment(args: argparse.Namespace) -> int:
     hostname = short_hostname()
     run_id = make_run_id(args.exp_id, args.seed)
     run_dir = args.run_dir.expanduser()
+    gpu_conflict = None if args.accelerator == "cpu" else pin_visible_gpu(args.gpu)
+    if gpu_conflict is not None:
+        print(f"[ERROR] {run_id}: {gpu_conflict}", file=sys.stderr)
+        return 2
+    if args.dry_run:
+        return dry_run_experiment(args, run_dir, run_id)
     run_dir.mkdir(parents=True, exist_ok=True)
     foreign = foreign_run_dir_reason(run_dir, run_id)
     if foreign is not None:
@@ -1379,6 +1599,14 @@ def run_experiment(args: argparse.Namespace) -> int:
     if skip_reason is not None:
         print(f"[SKIP] {run_id}: {skip_reason}")
         return 0
+    refusal = existing_checkpoints_reason(run_dir, args)
+    if refusal is not None:
+        print(f"[ERROR] {run_id}: {refusal}", file=sys.stderr)
+        return 2
+    if args.overwrite:
+        archived = archive_previous_run(run_dir)
+        if archived is not None:
+            print(f"[OVERWRITE] {run_id}: corrida anterior archivada en {archived}")
     tmux_session = _detect_tmux_session(args.exp_id, args.seed)
     git_commit, git_dirty = get_git_info()
     if git_dirty:
@@ -1505,17 +1733,9 @@ def run_experiment(args: argparse.Namespace) -> int:
                 setattr(meta, key, value)
         atomic_write_json(run_dir / "run_meta.json", meta.to_dict())
 
-        if args.dry_run:
-            status.state = "finished"
-            status.updated_utc = utc_now_iso()
-            atomic_write_json(run_dir / "status.json", status.to_dict())
-            print(f"[DRY-RUN OK] run_id={run_id} dataset={local_dataset_dir} resume={resume_ckpt}")
-            return 0
-
         # 5. Build Lightning model, datamodule, callbacks & trainer
         import lightning
         import torch
-        from lightning.pytorch.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
         from src.dataset.SymDataModule import SymDataModule
         from src.model.LightningSymmetryModel import LightningSymmetryModel
 
@@ -1539,15 +1759,7 @@ def run_experiment(args: argparse.Namespace) -> int:
 
         ckpt_dir = run_dir / "checkpoints"
         ckpt_dir.mkdir(parents=True, exist_ok=True)
-        ckpt_callback = ModelCheckpoint(
-            dirpath=str(ckpt_dir),
-            filename="best",
-            monitor="val_loss",
-            mode="min",
-            save_top_k=1,
-            save_last=True,
-            enable_version_counter=False,
-        )
+        ckpt_callback = build_checkpoint_callback(ckpt_dir)
 
         trainer_cfg = dict(resolved_cfg.get("trainer") or {})
         raw_callbacks = trainer_cfg.pop("callbacks", None) or []

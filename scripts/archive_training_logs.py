@@ -38,7 +38,9 @@ def iter_files(root: Path):
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.name not in KEEP:
             continue
-        if SKIP_DIRS.intersection(path.relative_to(root).parts):
+        parts = path.relative_to(root).parts
+        # `_preventivo_<fecha>/`: copias de corridas vivas, no resultados
+        if SKIP_DIRS.intersection(parts) or parts[0].startswith("_"):
             continue
         yield path
 

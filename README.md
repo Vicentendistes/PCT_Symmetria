@@ -58,7 +58,16 @@ python -u scripts/run_experiment.py --exp-id <EXP_ID> --seed <SEED> \
   --config configs/paper/core/<CONFIG>.yaml --gpu <GPU> \
   --dataset Symmetria-Hard-100k-preproc --run-dir <RUN_DIR>
 ```
-Agrega `--dry-run` para validar config, dataset y trazabilidad sin entrenar.
+Agrega `--dry-run` para validar config, dataset y checkpoint de reanudación sin entrenar ni escribir archivos.
+
+Si la carpeta ya tiene checkpoints, el runner se niega a empezar de cero: usa `--resume auto` para continuar u
+`--overwrite` para archivar lo anterior en `_prev_<fecha>/`.
+
+Antes de gastar GPU, compara la configuración con la corrida de referencia (falla si cambió algo no declarado):
+
+```bash
+python scripts/diff_run_config.py configs/paper/core/nueva.yaml logs/paper_relela/E16_pct_mha14_rsd01/seed_13 --allow model.w_rsd
+```
 `model.encoder_pooling` (`weighted | max | mean`) es opcional: si se omite, cada encoder usa su pooling nativo.
 
 ### 6. Evaluación
