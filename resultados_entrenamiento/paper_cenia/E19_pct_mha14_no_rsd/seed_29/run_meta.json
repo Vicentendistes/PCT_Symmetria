@@ -1,0 +1,50 @@
+{
+  "exp_id": "E19_pct_mha14_no_rsd",
+  "seed": 29,
+  "hostname": "scylla",
+  "gpu_index": 0,
+  "run_id": "E19_pct_mha14_no_rsd/seed_29",
+  "schema_version": 1,
+  "git_commit": "bd494883dddb",
+  "git_dirty": false,
+  "gpu_name": "NVIDIA GeForce RTX 2080 Ti",
+  "num_params": 10449156,
+  "dataset_name": "Symmetria-Hard-100k-preproc",
+  "resumed_from": "/home/vimunoz/scratch/paper_runs/E19_pct_mha14_no_rsd/seed_29/checkpoints/last.ckpt",
+  "init_from_checkpoint": null,
+  "precision": "16-mixed",
+  "init_checkpoint_sha256": null,
+  "init_checkpoint_epoch": null,
+  "init_checkpoint_global_step": null,
+  "init_checkpoint_val_loss": null,
+  "init_checkpoint_source_run": null,
+  "init_checkpoint_source_protocol": null,
+  "launched_by": "agent",
+  "start_utc": "2026-12-23T13:42:17Z",
+  "end_utc": "2026-12-24T01:38:02Z",
+  "total_wall_sec": 42944.75,
+  "hub_synced": true,
+  "hub_target": null,
+  "env": {
+    "python": "3.10.22",
+    "torch": "2.5.1+cu121",
+    "cuda": "12.1",
+    "cudnn": 90100,
+    "lightning": "2.1.2",
+    "numpy": "2.2.6"
+  },
+  "dataset_fingerprint": {
+    "test.h5": {
+      "size": 147760880,
+      "sha256": "892ba8fd349757cb456b01f3bb92c08f861757b55df0d63d59c4437910380ab9"
+    },
+    "train.h5": {
+      "size": 1034507340,
+      "sha256": "04347596407a0174a45fd3729f385fc1d8036933d583693b615627fb159cee67"
+    },
+    "valid.h5": {
+      "size": 295452784,
+      "sha256": "6f7d402fe83e6290ad6852ab46040bbcd2002de030a3a48d1093e8960150abbc"
+    }
+  }
+}
