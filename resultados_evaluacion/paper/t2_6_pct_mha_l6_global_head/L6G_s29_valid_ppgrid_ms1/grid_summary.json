@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0",
+  "single_forward": true,
+  "variants": [
+    "none",
+    "dbscan_mean",
+    "dbscan_max_conf"
+  ],
+  "headline": {
+    "none": {
+      "all_mAP_standard": 0.586382,
+      "filtered_mAP_standard": 0.486497,
+      "filtered_exact_match_rate": 0.000436,
+      "filtered_fp_per_shape": 5.335328,
+      "summary_json": "/home/vimunoz/paper_runs_local/T2_pct_mha_l6_global_head_hard100k/seed_29/eval_valid_grid_ms1/none/summary.json"
+    },
+    "dbscan_mean": {
+      "all_mAP_standard": 0.544534,
+      "filtered_mAP_standard": 0.443961,
+      "filtered_exact_match_rate": 0.254161,
+      "filtered_fp_per_shape": 1.533134,
+      "summary_json": "/home/vimunoz/paper_runs_local/T2_pct_mha_l6_global_head_hard100k/seed_29/eval_valid_grid_ms1/dbscan_mean/summary.json"
+    },
+    "dbscan_max_conf": {
+      "all_mAP_standard": 0.540472,
+      "filtered_mAP_standard": 0.43042,
+      "filtered_exact_match_rate": 0.232217,
+      "filtered_fp_per_shape": 1.592482,
+      "summary_json": "/home/vimunoz/paper_runs_local/T2_pct_mha_l6_global_head_hard100k/seed_29/eval_valid_grid_ms1/dbscan_max_conf/summary.json"
+    }
+  }
+}

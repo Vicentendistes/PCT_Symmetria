@@ -139,6 +139,7 @@ def test_postprocess_chosen_on_valid_is_the_best_of_its_sweep():
     root = mt.CSV_PATH.parent
     sweeps = {
         "t2_6_pct_mha_l6_global_head/L6G_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
+        "t2_6_pct_mha_l14_global_head/L14G_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s13_*": mt.SLOT_AGG_NMS,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s17_*": mt.SLOT_AGG_NMS,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s29_*": mt.SLOT_AGG_NMS,

@@ -183,10 +183,20 @@ TABLES = (
         HARD,
         (
             *_both_modes(L6G, "_dbscan_ms1", DBSCAN_MS1, "DBSCAN + mean, min_samples 1", alt_suffix="__dbscan_mean"),
+            replace(L14G, label=f"{L14G.label}, none (fijo)", label_en=f"{L14G.label_en}, none (fixed)"),
+            replace(
+                L14G,
+                label=f"{L14G.label}, DBSCAN + mean, min_samples 1 (valid)",
+                label_en=f"{L14G.label_en}, DBSCAN + mean, min_samples 1 (chosen on validation)",
+                run="L14G_s{s}_hard100k__dbscan_mean",
+                post=DBSCAN_MS1,
+            ),
             *_both_modes(PND, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
             *_both_modes(PNDW, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
         ),
-        note="El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás. "
+        note="El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás "
+        "(en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). "
+        "En `L14-global` s13, valid elige `DBSCAN+mean` (`0.748` vs `0.731` `max_conf` vs `0.716` `none`). "
         "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
         "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
     ),
