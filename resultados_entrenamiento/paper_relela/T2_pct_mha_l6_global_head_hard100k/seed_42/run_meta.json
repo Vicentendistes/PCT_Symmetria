@@ -1,0 +1,50 @@
+{
+  "exp_id": "T2_pct_mha_l6_global_head_hard100k",
+  "seed": 42,
+  "hostname": "relela-02",
+  "gpu_index": 1,
+  "run_id": "T2_pct_mha_l6_global_head_hard100k/seed_42",
+  "schema_version": 1,
+  "git_commit": "9896200a82e1",
+  "git_dirty": false,
+  "gpu_name": "NVIDIA GeForce RTX 3090",
+  "num_params": 4733188,
+  "dataset_name": "Symmetria-Hard-100k-preproc",
+  "resumed_from": null,
+  "init_from_checkpoint": null,
+  "precision": "16-mixed",
+  "init_checkpoint_sha256": null,
+  "init_checkpoint_epoch": null,
+  "init_checkpoint_global_step": null,
+  "init_checkpoint_val_loss": null,
+  "init_checkpoint_source_run": null,
+  "init_checkpoint_source_protocol": null,
+  "launched_by": "agent",
+  "start_utc": "2026-12-25T22:35:12Z",
+  "end_utc": "2026-12-26T08:20:17Z",
+  "total_wall_sec": 35104.89,
+  "hub_synced": true,
+  "hub_target": null,
+  "env": {
+    "python": "3.10.22",
+    "torch": "2.5.1+cu121",
+    "cuda": "12.1",
+    "cudnn": 90100,
+    "lightning": "2.1.2",
+    "numpy": "2.2.6"
+  },
+  "dataset_fingerprint": {
+    "test.h5": {
+      "size": 147760880,
+      "sha256": "892ba8fd349757cb456b01f3bb92c08f861757b55df0d63d59c4437910380ab9"
+    },
+    "train.h5": {
+      "size": 1034507340,
+      "sha256": "04347596407a0174a45fd3729f385fc1d8036933d583693b615627fb159cee67"
+    },
+    "valid.h5": {
+      "size": 295452784,
+      "sha256": "6f7d402fe83e6290ad6852ab46040bbcd2002de030a3a48d1093e8960150abbc"
+    }
+  }
+}

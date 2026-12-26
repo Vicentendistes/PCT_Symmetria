@@ -1,15 +1,23 @@
-% DRAFT: evaluations missing, see tablas.md
 % Ablations, Symmetria Hard-100k test, n = 7978 shapes (cylinder and revolution excluded)
 \begin{tabular}{lrrrrrrr}
 \toprule
 Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
 \midrule
-6 blocks, global head, RSD 0.1 & 3/4 & 0.527 $\pm$ 0.035* & 0.760 $\pm$ 0.011* & 0.339* & 0.252* & 0.1* & 5.83* \\
-% seeds, mAP@1: s13 0.565, s17 0.519, s29 0.496, s42 pend.
-% seeds, mAP@3: s13 0.763, s17 0.748, s29 0.768, s42 pend.
+6 blocks, global head, RSD 0.1 & 4/4 & 0.537 $\pm$ 0.035 & 0.767 $\pm$ 0.017 & 0.348 & 0.261 & 0.1 & 5.66 \\
+% seeds, mAP@1: s13 0.565, s17 0.519, s29 0.496, s42 0.566
+% seeds, mAP@3: s13 0.763, s17 0.748, s29 0.768, s42 0.788
+14 blocks, global head, RSD 0.3 & 1/1 & 0.717 & 0.790 & 0.427 & 0.320 & 1.3 & 5.19 \\
+% seeds, mAP@1: s13 0.717
+% seeds, mAP@3: s13 0.790
 14 blocks, RSD 0.1, warmup & 2/2 & 0.571 $\pm$ 0.032 & 0.817 $\pm$ 0.007 & 0.536 & 0.587 & 41.9 & 1.31 \\
 % seeds, mAP@1: s13 0.594, s17 0.549
 % seeds, mAP@3: s13 0.822, s17 0.811
+14 blocks, RSD 0.3, warmup & 1/1 & 0.646 & 0.825 & 0.590 & 0.650 & 52.2 & 1.10 \\
+% seeds, mAP@1: s17 0.646
+% seeds, mAP@3: s17 0.825
+PointNet, dense head, 10.5M params, RSD 0.3 & 1/1 & 0.115 & 0.308 & 0.110 & 0.093 & 0.2 & 4.98 \\
+% seeds, mAP@1: s13 0.115
+% seeds, mAP@3: s13 0.308
 PointNet, dense head, weighted pooling & 1/1 & 0.077 & 0.194 & 0.080 & 0.068 & 0.1 & 5.08 \\
 % seeds, mAP@1: s13 0.077
 % seeds, mAP@3: s13 0.194
