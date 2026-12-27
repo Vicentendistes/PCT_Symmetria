@@ -113,6 +113,7 @@ L6G = replace(
     _pct("L6-global", "6 blq, cabeza global, RSD 0.1", "6 blocks, global head, RSD 0.1", "L6G_s{s}_hard100k", 6, 0.1, SEEDS4, "global"),
     alt_run="L6G_s{s}_hard100k__none",
 )
+L6_NOFFN = _pct("L6-noFFN", "6 blq sin FFN, RSD 0.1", "6 blocks, no FFN, RSD 0.1", "T2_pct_mha_l6_no_ffn_hard100k_seed_{s}", 6, 0.1, (13,), "dense")
 L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, (13,), "global")
 WARM = _pct("E16 + warmup5", "14 blq, RSD 0.1, 5 ép de warmup", "14 blocks, RSD 0.1, warmup", "I10_e16_warmup5_200_seed_{s}", 14, 0.1, (13, 17))
 WARM_E20 = _pct("E20 + warmup5", "14 blq, RSD 0.3, 5 ép de warmup", "14 blocks, RSD 0.3, warmup", "I10_e20_warmup5_200_seed_{s}", 14, 0.3, (17,))
@@ -175,7 +176,7 @@ TABLES = (
         "Ablaciones en Symmetria Hard-100k, test",
         "Ablations, Symmetria Hard-100k test",
         HARD,
-        (L6G, L14G, WARM, WARM_E20, PND10M, PNDW, PNGW),
+        (L6G, L6_NOFFN, L14G, WARM, WARM_E20, PND10M, PNDW, PNGW),
         note="Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.",
     ),
     Table(
