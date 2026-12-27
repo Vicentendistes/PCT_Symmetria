@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0",
+  "single_forward": true,
+  "variants": [
+    "none",
+    "dbscan_mean",
+    "dbscan_max_conf"
+  ],
+  "headline": {
+    "none": {
+      "all_mAP_standard": 0.779447,
+      "filtered_mAP_standard": 0.7253,
+      "filtered_exact_match_rate": 0.003179,
+      "filtered_fp_per_shape": 6.43021,
+      "summary_json": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/eval_l14g_s17_s42/seed_17/eval_grid/Symmetria-Hard-100k-preproc_valid/none/summary.json"
+    },
+    "dbscan_mean": {
+      "all_mAP_standard": 0.822,
+      "filtered_mAP_standard": 0.778215,
+      "filtered_exact_match_rate": 0.705318,
+      "filtered_fp_per_shape": 0.538059,
+      "summary_json": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/eval_l14g_s17_s42/seed_17/eval_grid/Symmetria-Hard-100k-preproc_valid/dbscan_mean/summary.json"
+    },
+    "dbscan_max_conf": {
+      "all_mAP_standard": 0.808213,
+      "filtered_mAP_standard": 0.761401,
+      "filtered_exact_match_rate": 0.672589,
+      "filtered_fp_per_shape": 0.575089,
+      "summary_json": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/eval_l14g_s17_s42/seed_17/eval_grid/Symmetria-Hard-100k-preproc_valid/dbscan_max_conf/summary.json"
+    }
+  }
+}

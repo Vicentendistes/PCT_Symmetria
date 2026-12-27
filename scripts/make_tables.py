@@ -114,7 +114,7 @@ L6G = replace(
     alt_run="L6G_s{s}_hard100k__none",
 )
 L6_NOFFN = _pct("L6-noFFN", "6 blq sin FFN, RSD 0.1", "6 blocks, no FFN, RSD 0.1", "T2_pct_mha_l6_no_ffn_hard100k_seed_{s}", 6, 0.1, (13,), "dense")
-L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, (13,), "global")
+L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, (13, 17, 42), "global")
 WARM = _pct("E16 + warmup5", "14 blq, RSD 0.1, 5 ép de warmup", "14 blocks, RSD 0.1, warmup", "I10_e16_warmup5_200_seed_{s}", 14, 0.1, (13, 17))
 WARM_E20 = _pct("E20 + warmup5", "14 blq, RSD 0.3, 5 ép de warmup", "14 blocks, RSD 0.3, warmup", "I10_e20_warmup5_200_seed_{s}", 14, 0.3, (17,))
 PND = Model("`PND` (PointNet, cabeza densa, RSD 0.3)", "PointNet, dense head, RSD 0.3", "PND_s{s}_hard100k", SEEDS3, "PointNetDense", "dense", 0.3)
@@ -192,6 +192,7 @@ TABLES = (
                 label=f"{L14G.label}, DBSCAN + mean, min_samples 1 (valid)",
                 label_en=f"{L14G.label_en}, DBSCAN + mean, min_samples 1 (chosen on validation)",
                 run="L14G_s{s}_hard100k__dbscan_mean",
+                alt_run="T2_pct_mha_l14_global_head_hard100k_seed_{s}_hard__dbscan_mean",
                 post=DBSCAN_MS1,
             ),
             *_both_modes(PND, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
@@ -199,7 +200,8 @@ TABLES = (
         ),
         note="El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás "
         "(en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). "
-        "En `L14-global` s13, valid elige `DBSCAN+mean` (`0.748` vs `0.731` `max_conf` vs `0.716` `none`). "
+        "En `L14-global` (s13, s17 y s42), valid elige `DBSCAN+mean` en 3/3 semillas "
+        "(s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s42 `0.650` > `0.629` > `0.608`). "
         "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
         "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
     ),
