@@ -175,3 +175,25 @@ def test_alt_run_accepts_postprocess_grid_names_and_rejects_duplicates(tmp_path,
     renamed.append(dict(_row(rows, RUN.format(29))))
     with pytest.raises(mt.TableError):
         mt.build(_write(tmp_path, renamed), (alt_table,))
+
+
+def test_no_square_table_matches_exact_recomputation_and_detects_drift(tmp_path):
+    no_sq = next(t for t in mt.TABLES if t.name == "hard_sin_square")
+    parts, gaps = mt.build(mt.CSV_PATH, (no_sq,))
+    assert gaps == []
+    assert "n = 6992 figuras (sin `cylinder`, `revolution` ni `square`; `All` las incluye)." in parts["tablas.md"]
+    assert "n = 6992 shapes (cylinder, revolution and square excluded)" in parts["hard_sin_square.tex"]
+    # Drift between evaluations.csv and summary.json must fail loudly.
+    rows, _ = mt.read_rows(mt.CSV_PATH)
+    e14_only = mt.Table("ns", "ns", "ns", mt.HARD, (mt.E14,), exclude_categories=("cylinder", "revolution", "square"))
+    e14_rows = [dict(r) for r in rows if r["run_name"].startswith("E14_pct_mha6_rsd01_seed_")]
+    _row(e14_rows, RUN.format(13))["filtered_mAP_standard"] = "0.999999"
+    # Copy summaries next to synthetic CSV so lookup finds them and detects the mismatch.
+    src_summaries = mt._index_summaries(mt.CSV_PATH.parent)
+    for r in e14_rows:
+        sp = src_summaries[(r["timestamp_utc"], r["run_name"])]
+        dst = tmp_path / r["run_name"] / "summary.json"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(sp.read_bytes())
+    with pytest.raises(mt.TableError, match="disagrees with evaluations.csv"):
+        mt.build(_write(tmp_path, e14_rows), (e14_only,))

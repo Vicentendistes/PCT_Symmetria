@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `92081feec316344f`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `352b1a1b0e63bbc0`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -23,6 +23,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `L6-global` (6 blq, cabeza global, RSD 0.1) | 4/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 0.566 | 0.537 ± 0.035 | s13 0.763 · s17 0.748 · s29 0.768 · s42 0.788 | 0.767 ± 0.017 | 0.348 | 0.261 | 0.1 | 5.66 | 0.629 |
+| `L6-noFFN` (6 blq sin FFN, RSD 0.1) | 1/1 | s13 0.294 | 0.294 | s13 0.598 | 0.598 | 0.261 | 0.282 | 15.7 | 2.35 | 0.428 |
 | `L14-global` (14 blq, cabeza global, RSD 0.3) | 1/1 | s13 0.717 | 0.717 | s13 0.790 | 0.790 | 0.427 | 0.320 | 1.3 | 5.19 | 0.774 |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
 | `E20 + warmup5` (14 blq, RSD 0.3, 5 ép de warmup) | 1/1 | s17 0.646 | 0.646 | s17 0.825 | 0.825 | 0.590 | 0.650 | 52.2 | 1.10 | 0.716 |
@@ -46,6 +47,21 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 
 | `PND` + pooling ponderado, slot_agg_nms (valid) | 1/1 | s13 0.083 | 0.083 | s13 0.192 | 0.192 | 0.080 | 0.065 | 0.1 | 5.74 | 0.261 |
 
 n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás (en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). En `L14-global` s13, valid elige `DBSCAN+mean` (`0.748` vs `0.731` `max_conf` vs `0.716` `none`). `PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. `E14`, `E16`, `E19` y `E20` no tienen barrido en valid.
+
+## Robustez sin categoría square (I-11), Symmetria Hard-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `PNG` (PointNet, cabeza global, RSD 0.3) | 3/3 | s13 0.107 · s17 0.113 · s29 0.118 | 0.112 ± 0.005 | s13 0.282 · s17 0.304 · s29 0.305 | 0.297 ± 0.013 | 0.084 | 0.058 | 0.1 | 9.06 | 0.286 |
+| `PND` (PointNet, cabeza densa, RSD 0.3) | 3/3 | s13 0.116 · s17 0.112 · s29 0.123 | 0.117 ± 0.005 | s13 0.296 · s17 0.310 · s29 0.295 | 0.300 ± 0.009 | 0.105 | 0.089 | 0.3 | 4.85 | 0.285 |
+| `E14` (6 blq, RSD 0.1) | 4/4 | s13 0.375 · s17 0.289 · s29 0.416 · s42 0.410 | 0.373 ± 0.059 | s13 0.659 · s17 0.644 · s29 0.704 · s42 0.665 | 0.668 ± 0.025 | 0.324 | 0.358 | 22.9 | 2.00 | 0.466 |
+| `E19` (14 blq, sin RSD) | 4/4 | s13 0.473 · s17 0.375 · s29 0.359 · s42 0.418 | 0.406 ± 0.051 | s13 0.807 · s17 0.662 · s29 0.764 · s42 0.659 | 0.723 ± 0.074 | 0.368 | 0.413 | 25.0 | 1.78 | 0.499 |
+| `E16` (14 blq, RSD 0.1) | 4/4 | s13 0.675 · s17 0.245 · s29 0.437 · s42 0.428 | 0.446 ± 0.176 | s13 0.813 · s17 0.612 · s29 0.726 · s42 0.658 | 0.702 ± 0.088 | 0.392 | 0.437 | 31.3 | 1.77 | 0.534 |
+| `E20` (14 blq, RSD 0.3) | 4/4 | s13 0.692 · s17 0.236 · s29 0.752 · s42 0.428 | 0.527 ± 0.240 | s13 0.814 · s17 0.565 · s29 0.820 · s42 0.648 | 0.712 ± 0.126 | 0.469 | 0.540 | 41.9 | 1.28 | 0.609 |
+| `L6-global` (6 blq, cabeza global, RSD 0.1) | 4/4 | s13 0.569 · s17 0.541 · s29 0.513 · s42 0.573 | 0.549 ± 0.028 | s13 0.744 · s17 0.737 · s29 0.760 · s42 0.771 | 0.753 ± 0.015 | 0.335 | 0.249 | 0.1 | 5.77 | 0.629 |
+| `L14-global` (14 blq, cabeza global, RSD 0.3) | 1/1 | s13 0.705 | 0.705 | s13 0.766 | 0.766 | 0.389 | 0.287 | 1.0 | 5.54 | 0.774 |
+
+n = 6992 figuras (sin `cylinder`, `revolution` ni `square`; `All` las incluye). Excluye `square` por defecto de anotación en Symmetria (`I-11`); recalculado de forma exacta desde `metrics.by_category` del `summary.json` verificado de cada corrida.
 
 ## Symmetria Intermediate-2-100k, test
 
