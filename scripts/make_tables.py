@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import json
 import statistics
 import sys
 from dataclasses import dataclass, field, replace
@@ -88,6 +89,7 @@ class Table:
     detail: int = 1  # tolerance of F1, precision, exact and FP
     folds: tuple[int, ...] = (0,)
     split: str = "test"  # "full": external dataset never used for training
+    exclude_categories: tuple[str, ...] = ("cylinder", "revolution")
     note: str = ""
 
 
@@ -199,6 +201,16 @@ TABLES = (
         "En `L14-global` s13, valid elige `DBSCAN+mean` (`0.748` vs `0.731` `max_conf` vs `0.716` `none`). "
         "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
         "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
+    ),
+    Table(
+        "hard_sin_square",
+        "Robustez sin categoría square (I-11), Symmetria Hard-100k, test",
+        "Robustness without square category, Symmetria Hard-100k test",
+        HARD,
+        (PNG, PND, E14, E19, E16, E20, L6G, L14G),
+        exclude_categories=("cylinder", "revolution", "square"),
+        note="Excluye `square` por defecto de anotación en Symmetria (`I-11`); recalculado de forma exacta desde "
+        "`metrics.by_category` del `summary.json` verificado de cada corrida.",
     ),
     Table(
         "intermediate2",
@@ -342,13 +354,83 @@ def find_rows(rows, model: Model, table: Table, seed: int, fold: int, gaps: list
     return found
 
 
-def collect(rows, table: Table, gaps: list[str]) -> list[Cell]:
+def _index_summaries(root: Path) -> dict[tuple[str, str], Path]:
+    out: dict[tuple[str, str], Path] = {}
+    for path in root.rglob("summary.json"):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if "timestamp_utc" in payload and "run_name" in payload:
+            key = (payload["timestamp_utc"], payload["run_name"])
+            if key in out:
+                raise TableError(f"duplicate summary for {key}: {path} and {out[key]}")
+            out[key] = path
+    return out
+
+
+def _reaggregate_row(row: dict[str, str], exclude: tuple[str, ...], summaries: dict[tuple[str, str], Path]) -> dict[str, str]:
+    """Recompute filtered metrics from the verified ``summary.json`` excluding ``exclude``."""
+    key = (row["timestamp_utc"], row["run_name"])
+    summary_path = summaries.get(key)
+    if summary_path is None:
+        raise TableError(f"{row['run_name']}: missing summary.json for custom category filter")
+    payload = json.loads(summary_path.read_text(encoding="utf-8"))
+    sha = (payload.get("traceability") or {}).get("checkpoint_sha256") or ""
+    if sha and sha != row["checkpoint_sha256"]:
+        raise TableError(f"{row['run_name']}: summary.json checkpoint_sha256 disagrees with evaluations.csv")
+    by_cat = (payload.get("metrics") or {}).get("by_category") or {}
+    if not by_cat:
+        raise TableError(f"{row['run_name']}: summary.json has no metrics.by_category")
+
+    def _agg(excl: set[str]) -> dict[str, float]:
+        cats = [v for k, v in by_cat.items() if k not in excl]
+        n = sum(int(c["count"]) for c in cats)
+        if n <= 0:
+            raise TableError(f"{row['run_name']}: zero shapes left after excluding {sorted(excl)}")
+        tp = sum(int(c["total_tp"]) for c in cats)
+        fp = sum(int(c["total_fp"]) for c in cats)
+        fn = sum(int(c["total_fn"]) for c in cats)
+        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        return {
+            "count": n,
+            "mAP_standard": sum(float(c["mAP_standard"]) * int(c["count"]) for c in cats) / n,
+            "micro_precision": prec,
+            "micro_f1": f1,
+            "exact_match_rate": sum(float(c["exact_match_rate"]) * int(c["count"]) for c in cats) / n,
+            "fp_per_shape": fp / n,
+        }
+
+    # Cross-check: standard exclusion must match the CSV row before trusting the custom slice.
+    std = _agg({"cylinder", "revolution"})
+    if std["count"] != int(float(row["filtered_count"])) or abs(std["mAP_standard"] - float(row["filtered_mAP_standard"])) > 1e-5:
+        raise TableError(f"{row['run_name']}: summary.json by_category disagrees with evaluations.csv")
+
+    custom = _agg(set(exclude))
+    out = dict(row)
+    out["filtered_count"] = str(custom["count"])
+    out["filtered_mAP_standard"] = f"{custom['mAP_standard']:.6f}"
+    out["filtered_micro_f1"] = f"{custom['micro_f1']:.6f}"
+    out["filtered_micro_precision"] = f"{custom['micro_precision']:.6f}"
+    out["filtered_exact_match_rate"] = f"{custom['exact_match_rate']:.6f}"
+    out["filtered_fp_per_shape"] = f"{custom['fp_per_shape']:.6f}"
+    return out
+
+
+def collect(rows, table: Table, gaps: list[str], summaries: dict[tuple[str, str], Path] | None = None) -> list[Cell]:
+    custom_filter = table.exclude_categories != ("cylinder", "revolution")
     cells = []
     for model in table.models:
         cell = Cell()
         counts = set()
         for seed in model.seeds:
             per_fold = [find_rows(rows, model, table, seed, f, gaps) for f in _folds(table, model)]
+            if custom_filter:
+                if summaries is None:
+                    raise TableError(f"{table.name}: summary index required for exclude_categories={table.exclude_categories}")
+                per_fold = [
+                    {deg: (_reaggregate_row(r, table.exclude_categories, summaries) if r else None) for deg, r in fold_rows.items()}
+                    for fold_rows in per_fold
+                ]
             if all(r[1] for r in per_fold):
                 counts.add(_total_count(per_fold, table))
             for deg in table.degrees:
@@ -418,7 +500,9 @@ def render_markdown(table: Table, cells: list[Cell]) -> str:
         row += [_mean(cell.values[(d, m)], m, False, "±") for m in ("f1", "prec", "exact", "fp", "all")]
         lines.append("| " + " | ".join(row) + " |")
     count = max(c.count for c in cells)
-    lines += ["", f"n = {count} figuras (sin `cylinder` ni `revolution`; `All` las incluye). " + table.note]
+    excl = table.exclude_categories
+    excl_es = " ni ".join([", ".join(f"`{c}`" for c in excl[:-1]), f"`{excl[-1]}`"]) if len(excl) > 1 else f"`{excl[0]}`"
+    lines += ["", f"n = {count} figuras (sin {excl_es}; `All` las incluye). " + table.note]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -427,8 +511,10 @@ def render_latex(table: Table, cells: list[Cell]) -> str:
     head = ["Model", "Seeds"] + [f"mAP@{deg}$^\\circ$" for deg in table.degrees]
     head += [f"F1@{d}$^\\circ$", f"Prec.@{d}$^\\circ$", f"Exact@{d}$^\\circ$ (\\%)", f"FP/shape@{d}$^\\circ$"]
     count = max(c.count for c in cells)
+    excl = table.exclude_categories
+    excl_en = " and ".join([", ".join(excl[:-1]), excl[-1]]) if len(excl) > 1 else excl[0]
     lines = [
-        f"% {table.title_en}, n = {count} shapes (cylinder and revolution excluded)",
+        f"% {table.title_en}, n = {count} shapes ({excl_en} excluded)",
         "\\begin{tabular}{l" + "r" * (len(head) - 1) + "}",
         "\\toprule",
         " & ".join(head) + " \\\\",
@@ -454,11 +540,12 @@ def read_rows(csv_path: Path) -> tuple[list[dict[str, str]], str]:
 def build(csv_path: Path, tables=TABLES) -> tuple[dict[str, str], list[str]]:
     """Return {file name: content} and the list of missing evaluations."""
     rows, digest = read_rows(csv_path)
+    summaries = _index_summaries(csv_path.parent) if any(t.exclude_categories != ("cylinder", "revolution") for t in tables) else None
     gaps: list[str] = []
     parts: dict[str, str] = {}
     blocks = []
     for table in tables:
-        cells = collect(rows, table, gaps)
+        cells = collect(rows, table, gaps, summaries)
         blocks.append(render_markdown(table, cells))
         parts[f"{table.name}.tex"] = render_latex(table, cells)
     state = [f"**BORRADOR: faltan {len(gaps)} evaluaciones** (`{PENDING}`; `*` = media sin todas las semillas)."] if gaps else []
