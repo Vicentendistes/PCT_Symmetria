@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `d209da849e88f3c5`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `69f53e0e7dc6a65a`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -100,3 +100,69 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.000 ± 0.000 | s13 0.001 · s17 0.007 · s29 0.004 | 0.004 ± 0.003 | s13 0.005 · s17 0.016 · s29 0.015 | 0.012 ± 0.006 | 0.002 | 0.001 | 0.0 | 25.98 | 0.004 |
 
 n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+
+## Baselines externos e híbrido (calibrados en valid.h5), Symmetria Hard-100k, test
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `FAST` nativo (default) | 1/1 | 0.036 | 0.036 | 0.045 | 0.045 | 0.080 | 0.779 | 0.2 | 0.05 | 0.159 |
+| `FAST` nativo (`valid-cal`, best F1) | 1/1 | 0.676 | 0.676 | 0.853 | 0.853 | 0.696 | 0.766 | 43.2 | 0.74 | 0.635 |
+| `FAST` nativo (`valid-cal`, best mAP) | 1/1 | 0.698 | 0.698 | 0.931 | 0.931 | 0.659 | 0.646 | 37.5 | 1.40 | 0.588 |
+| `FAST` adaptado esparsas (default) | 1/1 | 0.807 | 0.807 | 0.948 | 0.948 | 0.794 | 0.782 | 53.4 | 0.85 | 0.673 |
+| `FAST` adaptado esparsas (`valid-cal`, best F1) | 1/1 | 0.804 | 0.804 | 0.938 | 0.938 | 0.796 | 0.794 | 56.2 | 0.78 | 0.702 |
+| `FAST` adaptado esparsas (`valid-cal`, best mAP) | 1/1 | 0.807 | 0.807 | 0.948 | 0.948 | 0.778 | 0.752 | 50.9 | 1.01 | 0.673 |
+| Baseline geométrico (`valid-cal`, best F1) | 1/1 | 0.816 | 0.816 | 0.909 | 0.909 | 0.873 | 0.897 | 63.2 | 0.37 | 0.678 |
+| Baseline geométrico (`valid-cal`, best mAP) | 1/1 | 0.833 | 0.833 | 0.934 | 0.934 | 0.478 | 0.330 | 2.4 | 6.65 | 0.690 |
+| `E20` (14 blq, RSD 0.3) + ICP reflexivo | 4/4 | s13 0.798 · s17 0.541 · s29 0.807 · s42 0.588 | 0.683 ± 0.139 | s13 0.841 · s17 0.611 · s29 0.843 · s42 0.623 | 0.730 ± 0.130 | 0.639 | 0.727 | 57.3 | 0.78 | 0.747 |
+| `E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 4/4 | s13 0.927 · s17 0.855 · s29 0.931 · s42 0.892 | 0.901 ± 0.035 | s13 0.955 · s17 0.931 · s29 0.955 · s42 0.934 | 0.944 ± 0.013 | 0.918 | 0.931 | 73.2 | 0.25 | 0.768 |
+| `E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 4/4 | s13 0.937 · s17 0.863 · s29 0.941 · s42 0.900 | 0.910 ± 0.037 | s13 0.974 · s17 0.945 · s29 0.976 · s42 0.947 | 0.961 ± 0.017 | 0.579 | 0.423 | 11.4 | 4.76 | 0.770 |
+| `L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo | 3/3 | s13 0.798 · s17 0.800 · s42 0.785 | 0.794 ± 0.008 | s13 0.837 · s17 0.835 · s42 0.829 | 0.833 ± 0.004 | 0.756 | 0.852 | 69.9 | 0.45 | 0.836 |
+| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 3/3 | s13 0.930 · s17 0.932 · s42 0.927 | 0.929 ± 0.003 | s13 0.956 · s17 0.955 · s42 0.955 | 0.955 ± 0.000 | 0.934 | 0.944 | 76.5 | 0.21 | 0.793 |
+| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 3/3 | s13 0.941 · s17 0.943 · s42 0.934 | 0.940 ± 0.005 | s13 0.977 · s17 0.977 · s42 0.973 | 0.975 ± 0.002 | 0.597 | 0.437 | 11.7 | 4.60 | 0.800 |
+
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.
+
+## Baselines externos en ShapeNet-850 completo
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `FAST` nativo (default) | 1/1 | 0.121 | 0.121 | 0.124 | 0.124 | 0.229 | 0.936 | 11.3 | 0.01 | 0.121 |
+| `FAST` nativo (`valid-cal`, best F1) | 1/1 | 0.781 | 0.781 | 0.881 | 0.881 | 0.709 | 0.634 | 56.0 | 0.56 | 0.781 |
+| `FAST` nativo (`valid-cal`, best mAP) | 1/1 | 0.794 | 0.794 | 0.908 | 0.908 | 0.629 | 0.510 | 47.5 | 0.94 | 0.794 |
+| `FAST` adaptado esparsas (default) | 1/1 | 0.844 | 0.844 | 0.911 | 0.911 | 0.686 | 0.565 | 51.5 | 0.80 | 0.844 |
+| `FAST` adaptado esparsas (`valid-cal`, best F1) | 1/1 | 0.839 | 0.839 | 0.904 | 0.904 | 0.721 | 0.616 | 56.8 | 0.64 | 0.839 |
+| `FAST` adaptado esparsas (`valid-cal`, best mAP) | 1/1 | 0.845 | 0.845 | 0.912 | 0.912 | 0.668 | 0.540 | 49.6 | 0.89 | 0.845 |
+| Baseline geométrico (`valid-cal`, best F1) | 1/1 | 0.852 | 0.852 | 0.885 | 0.885 | 0.627 | 0.484 | 41.1 | 1.14 | 0.852 |
+| Baseline geométrico (`valid-cal`, best mAP) | 1/1 | 0.853 | 0.853 | 0.886 | 0.886 | 0.220 | 0.126 | 0.6 | 7.42 | 0.853 |
+
+n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.
+
+## Baselines externos en ScanObject sin fondo
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `FAST` nativo (default) | 1/1 | 0.000 | 0.000 | 0.001 | 0.001 | 0.001 | 0.001 | 0.006 | 1.000 | 0.0 | 0.00 | 0.001 |
+| `FAST` nativo (`valid-cal`, best F1) | 1/1 | 0.052 | 0.052 | 0.069 | 0.069 | 0.069 | 0.069 | 0.123 | 0.957 | 4.8 | 0.00 | 0.069 |
+| `FAST` nativo (`valid-cal`, best mAP) | 1/1 | 0.106 | 0.106 | 0.142 | 0.142 | 0.144 | 0.144 | 0.232 | 0.849 | 11.4 | 0.03 | 0.142 |
+| `FAST` adaptado esparsas (default) | 1/1 | 0.088 | 0.088 | 0.097 | 0.097 | 0.097 | 0.097 | 0.167 | 0.861 | 7.4 | 0.02 | 0.097 |
+| `FAST` adaptado esparsas (`valid-cal`, best F1) | 1/1 | 0.078 | 0.078 | 0.088 | 0.088 | 0.088 | 0.088 | 0.163 | 0.938 | 6.6 | 0.01 | 0.088 |
+| `FAST` adaptado esparsas (`valid-cal`, best mAP) | 1/1 | 0.133 | 0.133 | 0.149 | 0.149 | 0.149 | 0.149 | 0.246 | 0.873 | 11.8 | 0.03 | 0.149 |
+| Baseline geométrico (`valid-cal`, best F1) | 1/1 | 0.298 | 0.298 | 0.346 | 0.346 | 0.348 | 0.348 | 0.483 | 0.785 | 26.2 | 0.14 | 0.346 |
+| Baseline geométrico (`valid-cal`, best mAP) | 1/1 | 0.398 | 0.398 | 0.584 | 0.584 | 0.618 | 0.618 | 0.340 | 0.235 | 4.8 | 2.93 | 0.584 |
+
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.
+
+## Baselines externos en ScanObject con fondo
+
+| Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `FAST` nativo (default) | 1/1 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.0 | 0.00 | 0.000 |
+| `FAST` nativo (`valid-cal`, best F1) | 1/1 | 0.002 | 0.002 | 0.004 | 0.004 | 0.004 | 0.004 | 0.012 | 1.000 | 0.0 | 0.00 | 0.004 |
+| `FAST` nativo (`valid-cal`, best mAP) | 1/1 | 0.031 | 0.031 | 0.044 | 0.044 | 0.044 | 0.044 | 0.069 | 0.857 | 3.5 | 0.01 | 0.044 |
+| `FAST` adaptado esparsas (default) | 1/1 | 0.033 | 0.033 | 0.046 | 0.046 | 0.046 | 0.046 | 0.074 | 0.722 | 3.5 | 0.02 | 0.046 |
+| `FAST` adaptado esparsas (`valid-cal`, best F1) | 1/1 | 0.017 | 0.017 | 0.022 | 0.022 | 0.022 | 0.022 | 0.041 | 0.875 | 1.3 | 0.00 | 0.022 |
+| `FAST` adaptado esparsas (`valid-cal`, best mAP) | 1/1 | 0.031 | 0.031 | 0.044 | 0.044 | 0.044 | 0.044 | 0.069 | 0.800 | 3.5 | 0.01 | 0.044 |
+| Baseline geométrico (`valid-cal`, best F1) | 1/1 | 0.214 | 0.214 | 0.265 | 0.265 | 0.265 | 0.265 | 0.392 | 0.827 | 20.5 | 0.08 | 0.265 |
+| Baseline geométrico (`valid-cal`, best mAP) | 1/1 | 0.436 | 0.436 | 0.640 | 0.640 | 0.673 | 0.673 | 0.225 | 0.138 | 2.2 | 5.72 | 0.640 |
+
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.

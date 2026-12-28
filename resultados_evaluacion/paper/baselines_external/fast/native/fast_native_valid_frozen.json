@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.0",
+  "mode": "fast_valid_cal",
+  "calibration_dataset": "/workspace1/ivan_sipiran/vimunoz/paper_assets/Symmetria-Hard-100k-preproc/valid.h5",
+  "calibration_split": "valid",
+  "angle_threshold_deg": 1.0,
+  "epsilon_rate": 0.01,
+  "exclude_categories": [
+    "cylinder",
+    "revolution"
+  ],
+  "raw_candidates_path": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/baselines_paper/fast/native/raw_valid/raw_candidates.npz",
+  "raw_candidates_sha256": "ff0e82bf75ece46e78fc4f083151afa76e53954f2d12ad44649ec845f5aa8c68",
+  "raw_meta": {
+    "cpu_only": true,
+    "dataset_path": "/workspace1/ivan_sipiran/vimunoz/paper_assets/Symmetria-Hard-100k-preproc/valid.h5",
+    "fast_seed": 20260929,
+    "median_shape_s": 0.4312,
+    "method": "fast_native",
+    "min_unique_point_ratio": 1.0,
+    "num_shapes": 19998,
+    "split": "valid",
+    "upstream_commit": "0b1dbaa7eb03139d4ad3fe29ef6ebf0b4b3f1509",
+    "wall_s": 576.063
+  },
+  "operating_points": {
+    "best_map": {
+      "p99_threshold": 0.045,
+      "valid_metrics": {
+        "p99_threshold": 0.045,
+        "filtered_count": 16041,
+        "filtered_mAP_standard": 0.699218,
+        "filtered_micro_f1": 0.666331,
+        "filtered_micro_precision": 0.654299,
+        "filtered_micro_recall": 0.678813,
+        "filtered_exact_match_rate": 0.37454,
+        "filtered_fp_per_shape": 1.372545
+      }
+    },
+    "best_f1": {
+      "p99_threshold": 0.03,
+      "valid_metrics": {
+        "p99_threshold": 0.03,
+        "filtered_count": 16041,
+        "filtered_mAP_standard": 0.676032,
+        "filtered_micro_f1": 0.700121,
+        "filtered_micro_precision": 0.770895,
+        "filtered_micro_recall": 0.641249,
+        "filtered_exact_match_rate": 0.432641,
+        "filtered_fp_per_shape": 0.729319
+      }
+    }
+  },
+  "sweep": [
+    {
+      "p99_threshold": 0.01,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.004726,
+      "filtered_micro_f1": 0.010037,
+      "filtered_micro_precision": 0.805195,
+      "filtered_micro_recall": 0.00505,
+      "filtered_exact_match_rate": 6.2e-05,
+      "filtered_fp_per_shape": 0.004676
+    },
+    {
+      "p99_threshold": 0.014664287354662298,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.038482,
+      "filtered_micro_f1": 0.084903,
+      "filtered_micro_precision": 0.800233,
+      "filtered_micro_recall": 0.04483,
+      "filtered_exact_match_rate": 0.004114,
+      "filtered_fp_per_shape": 0.042828
+    },
+    {
+      "p99_threshold": 0.02,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.255819,
+      "filtered_micro_f1": 0.355758,
+      "filtered_micro_precision": 0.859801,
+      "filtered_micro_recall": 0.224278,
+      "filtered_exact_match_rate": 0.156848,
+      "filtered_fp_per_shape": 0.139954
+    },
+    {
+      "p99_threshold": 0.025,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.537843,
+      "filtered_micro_f1": 0.616753,
+      "filtered_micro_precision": 0.841438,
+      "filtered_micro_recall": 0.486773,
+      "filtered_exact_match_rate": 0.349916,
+      "filtered_fp_per_shape": 0.351038
+    },
+    {
+      "p99_threshold": 0.03,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.676032,
+      "filtered_micro_f1": 0.700121,
+      "filtered_micro_precision": 0.770895,
+      "filtered_micro_recall": 0.641249,
+      "filtered_exact_match_rate": 0.432641,
+      "filtered_fp_per_shape": 0.729319
+    },
+    {
+      "p99_threshold": 0.035,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.697571,
+      "filtered_micro_f1": 0.692596,
+      "filtered_micro_precision": 0.711439,
+      "filtered_micro_recall": 0.674725,
+      "filtered_exact_match_rate": 0.430148,
+      "filtered_fp_per_shape": 1.047316
+    },
+    {
+      "p99_threshold": 0.04,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699164,
+      "filtered_micro_f1": 0.677459,
+      "filtered_micro_precision": 0.676321,
+      "filtered_micro_recall": 0.678602,
+      "filtered_exact_match_rate": 0.402032,
+      "filtered_fp_per_shape": 1.242878
+    },
+    {
+      "p99_threshold": 0.045,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.666331,
+      "filtered_micro_precision": 0.654299,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.37454,
+      "filtered_fp_per_shape": 1.372545
+    },
+    {
+      "p99_threshold": 0.05,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.658289,
+      "filtered_micro_precision": 0.638969,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.351973,
+      "filtered_fp_per_shape": 1.467801
+    },
+    {
+      "p99_threshold": 0.06,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.648258,
+      "filtered_micro_precision": 0.620335,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.329531,
+      "filtered_fp_per_shape": 1.589926
+    },
+    {
+      "p99_threshold": 0.08,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.631541,
+      "filtered_micro_precision": 0.590425,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.292376,
+      "filtered_fp_per_shape": 1.80207
+    },
+    {
+      "p99_threshold": 0.1,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.60332,
+      "filtered_micro_precision": 0.542938,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.25173,
+      "filtered_fp_per_shape": 2.186896
+    },
+    {
+      "p99_threshold": 0.15,
+      "filtered_count": 16041,
+      "filtered_mAP_standard": 0.699218,
+      "filtered_micro_f1": 0.496385,
+      "filtered_micro_precision": 0.39124,
+      "filtered_micro_recall": 0.678813,
+      "filtered_exact_match_rate": 0.124805,
+      "filtered_fp_per_shape": 4.04208
+    }
+  ]
+}

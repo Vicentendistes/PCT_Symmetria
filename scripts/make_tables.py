@@ -62,9 +62,12 @@ class Model:
     post: tuple | None = None  # None: the fixed one of its head
     first_seed_run: str | None = None  # seed 13 of the fine-tuning has no seed in its name
     alt_run: str | None = None  # --postprocess-grid variant name (e.g. __none, __dbscan_mean)
+    external_mode: str | None = None  # source_postprocess_mode for non-neural/hybrid external runs
 
     @property
     def postprocess(self) -> tuple:
+        if self.head == "external":
+            return ("external", self.external_mode)
         return self.post or POSTPROCESS[self.head]
 
     def run_name(self, seed: int, fold: int) -> str:
@@ -122,6 +125,30 @@ PNG = Model("`PNG` (PointNet, cabeza global, RSD 0.3)", "PointNet, global head, 
 PND10M = Model("`PND` 10,5 M (ancho ×4.9, RSD 0.3)", "PointNet, dense head, 10.5M params, RSD 0.3", "T2_pointnet_dense_param_matched_hard100k_seed_{s}", (13,), "PointNetDense", "dense", 0.3)
 PNDW = Model("`PND` + pooling ponderado", "PointNet, dense head, weighted pooling", "PNDW_s{s}_hard100k", (13,), "PointNetDense", "dense", 0.3)
 PNGW = Model("`PNG` + pooling ponderado", "PointNet, global head, weighted pooling", "PNGW_s{s}_hard100k", (13,), "PointNet", "global", 0.3)
+
+
+def _ext(
+    label: str,
+    label_en: str,
+    run: str,
+    external_mode: str,
+    seeds: tuple[int, ...] = (0,),
+    protocol: str = "external_baseline",
+) -> Model:
+    return Model(label, label_en, run, seeds, "external", "external", 0.0, None, protocol, None, None, None, external_mode)
+
+
+def _external_baselines(split_tag: str) -> tuple[Model, ...]:
+    return (
+        _ext("`FAST` nativo (default)", "FAST native (default)", f"BASE_fast_native_{split_tag}_1deg", "fast_native"),
+        _ext("`FAST` nativo (`valid-cal`, best F1)", "FAST native (valid-cal, best F1)", f"BASE_fast_native_validcal_best_f1_{split_tag}_1deg", "fast_valid_cal_best_f1"),
+        _ext("`FAST` nativo (`valid-cal`, best mAP)", "FAST native (valid-cal, best mAP)", f"BASE_fast_native_validcal_best_map_{split_tag}_1deg", "fast_valid_cal_best_map"),
+        _ext("`FAST` adaptado esparsas (default)", "FAST adapted-sparse (default)", f"BASE_fast_adapted_sparse_{split_tag}_1deg", "fast_adapted_sparse"),
+        _ext("`FAST` adaptado esparsas (`valid-cal`, best F1)", "FAST adapted-sparse (valid-cal, best F1)", f"BASE_fast_adapted_sparse_validcal_best_f1_{split_tag}_1deg", "fast_valid_cal_best_f1"),
+        _ext("`FAST` adaptado esparsas (`valid-cal`, best mAP)", "FAST adapted-sparse (valid-cal, best mAP)", f"BASE_fast_adapted_sparse_validcal_best_map_{split_tag}_1deg", "fast_valid_cal_best_map"),
+        _ext("Baseline geométrico (`valid-cal`, best F1)", "Geometric baseline (valid-cal, best F1)", f"BASE_geometric_best_f1_{split_tag}_1deg", "geometric_best_f1"),
+        _ext("Baseline geométrico (`valid-cal`, best mAP)", "Geometric baseline (valid-cal, best mAP)", f"BASE_geometric_best_map_{split_tag}_1deg", "geometric_best_map"),
+    )
 
 
 def _transfer(suffix: str, zero_shot_run: str) -> tuple[Model, ...]:
@@ -255,6 +282,53 @@ TABLES = (
         split="full",
         note=FOLD_NOTE,
     ),
+    Table(
+        "hard_baselines_hibrido",
+        "Baselines externos e híbrido (calibrados en valid.h5), Symmetria Hard-100k, test",
+        "External baselines and hybrid (valid.h5-calibrated), Symmetria Hard-100k test",
+        HARD,
+        (
+            *_external_baselines("hard_test"),
+            _ext("`E20` (14 blq, RSD 0.3) + ICP reflexivo", "E20 (14 blocks, RSD 0.3) + reflective ICP", "BASE_icp_E20_s{s}_hard_test_1deg", "reflective_icp", SEEDS4, "external_hybrid"),
+            _ext("`E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best F1)", "E20 (14 blocks, RSD 0.3) + Hybrid (valid-cal, best F1)", "BASE_hybrid_E20_s{s}_best_f1_hard_test_1deg", "hybrid_best_f1", SEEDS4, "external_hybrid"),
+            _ext("`E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best mAP)", "E20 (14 blocks, RSD 0.3) + Hybrid (valid-cal, best mAP)", "BASE_hybrid_E20_s{s}_best_map_hard_test_1deg", "hybrid_best_map", SEEDS4, "external_hybrid"),
+            _ext("`L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo", "L14-global (14 blocks, global, RSD 0.3) + reflective ICP", "BASE_icp_L14G_s{s}_hard_test_1deg", "reflective_icp", (13, 17, 42), "external_hybrid"),
+            _ext("`L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1)", "L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best F1)", "BASE_hybrid_L14G_s{s}_best_f1_hard_test_1deg", "hybrid_best_f1", (13, 17, 42), "external_hybrid"),
+            _ext("`L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP)", "L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best mAP)", "BASE_hybrid_L14G_s{s}_best_map_hard_test_1deg", "hybrid_best_map", (13, 17, 42), "external_hybrid"),
+        ),
+        note="Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.",
+    ),
+    Table(
+        "shapenet_baselines",
+        "Baselines externos en ShapeNet-850 completo",
+        "External baselines, ShapeNet-850 full",
+        "ShapeNet_Symmetry_850-preproc_shapenet",
+        _external_baselines("shapenet_full"),
+        split="full",
+        note="Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.",
+    ),
+    Table(
+        "scanobject_baselines",
+        "Baselines externos en ScanObject sin fondo",
+        "External baselines, ScanObject object only",
+        "ScanObject_Symmetry_Final-preproc_scanobject",
+        _external_baselines("scanobject_objonly"),
+        degrees=(1, 3, 5),
+        detail=3,
+        split="full",
+        note="Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.",
+    ),
+    Table(
+        "scanobject_fondo_baselines",
+        "Baselines externos en ScanObject con fondo",
+        "External baselines, ScanObject with background",
+        "ScanObject_Symmetry_Final-preproc_scanobject_bg",
+        _external_baselines("scanobject_withbg"),
+        degrees=(1, 3, 5),
+        detail=3,
+        split="full",
+        note="Umbrales `valid-cal` congelados en `Symmetria-Hard-100k/valid.h5` y transferidos sin reajuste.",
+    ),
 )
 
 
@@ -278,7 +352,11 @@ def _is_true(text: str) -> bool:
 
 def _check_common(row: dict[str, str], model: Model, split: str) -> None:
     name = row["run_name"]
-    if postprocess_of(row) != model.postprocess:
+    if model.head == "external":
+        got_ext = (row["postprocess_mode"], row["source_postprocess_mode"])
+        if got_ext != model.postprocess:
+            raise TableError(f"{name}: external post-processing {got_ext}, expected {model.postprocess}")
+    elif postprocess_of(row) != model.postprocess:
         raise TableError(f"{name}: post-processing {postprocess_of(row)}, expected {model.postprocess}")
     if _num(row["epsilon_rate"]) != 0.01:
         raise TableError(f"{name}: epsilon_rate = {row['epsilon_rate']!r}, expected 0.01")
@@ -297,6 +375,12 @@ def _check_run(row: dict[str, str], model: Model, seed: int) -> None:
     name = row["run_name"]
     if not _is_true(row["complete"]):
         raise TableError(f"{name}: training is not marked as complete")
+    if model.head == "external":
+        if row["protocol"] != model.protocol:
+            raise TableError(f"{name}: protocol {row['protocol']!r}, expected {model.protocol!r}")
+        if not row["predictions_sha256"]:
+            raise TableError(f"{name}: external row has no predictions_sha256")
+        return
     if _num(row["seed"]) != seed:
         raise TableError(f"{name}: seed {row['seed']!r}, expected {seed}")
     got = [row["encoder_type"], row["head_type"], _num(row["w_rsd"]), row["protocol"]]
@@ -328,25 +412,40 @@ def find_rows(rows, model: Model, table: Table, seed: int, fold: int, gaps: list
         return dict.fromkeys(table.degrees)
     _check_common(base, model, table.split)
     _check_run(base, model, seed)
-    if not base["checkpoint_sha256"]:
+    if model.head != "external" and not base["checkpoint_sha256"]:
         raise TableError(f"{name}: no checkpoint SHA")
     found = {1: base}
     for deg in table.degrees:
         if deg == 1:
             continue
-        # Same weights, same data and same post-processing, only the tolerance changes.
-        row = _only(
-            [
-                r
-                for r in rows
-                if r["checkpoint_sha256"] == base["checkpoint_sha256"]
-                and r["dataset_name"] == dataset
-                and _num(r["angle_threshold_deg"]) == deg
-                and postprocess_of(r) == postprocess_of(base)
-                and not _is_true(r["dedup_gt_planes"])
-            ],
-            f"{name} at {deg} degrees on {dataset}",
-        )
+        if model.head == "external":
+            deg_name = base["run_name"].removesuffix("_1deg") + f"_{deg}deg"
+            row = _only(
+                [
+                    r
+                    for r in rows
+                    if r["run_name"] == deg_name
+                    and r["predictions_sha256"] == base["predictions_sha256"]
+                    and r["dataset_name"] == dataset
+                    and _num(r["angle_threshold_deg"]) == deg
+                    and not _is_true(r["dedup_gt_planes"])
+                ],
+                f"{name} at {deg} degrees on {dataset}",
+            )
+        else:
+            # Same weights, same data and same post-processing, only the tolerance changes.
+            row = _only(
+                [
+                    r
+                    for r in rows
+                    if r["checkpoint_sha256"] == base["checkpoint_sha256"]
+                    and r["dataset_name"] == dataset
+                    and _num(r["angle_threshold_deg"]) == deg
+                    and postprocess_of(r) == postprocess_of(base)
+                    and not _is_true(r["dedup_gt_planes"])
+                ],
+                f"{name} at {deg} degrees on {dataset}",
+            )
         if row is None:
             gaps.append(f"{table.name}: {name} has no row at {deg} degrees")
         else:
@@ -484,7 +583,10 @@ def _mean(values: dict[int, float | None], metric: str, spread: bool, pm: str) -
 
 
 def _seeds(values: dict[int, float | None], sep: str) -> str:
-    return sep.join(f"s{s} {PENDING if v is None else _fmt(v, 'map')}" for s, v in values.items())
+    return sep.join(
+        (PENDING if v is None else _fmt(v, "map")) if s == 0 else f"s{s} {PENDING if v is None else _fmt(v, 'map')}"
+        for s, v in values.items()
+    )
 
 
 def render_markdown(table: Table, cells: list[Cell]) -> str:

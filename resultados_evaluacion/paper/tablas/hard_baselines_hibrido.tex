@@ -1,0 +1,49 @@
+% External baselines and hybrid (valid.h5-calibrated), Symmetria Hard-100k test, n = 7978 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
+\midrule
+FAST native (default) & 1/1 & 0.036 & 0.045 & 0.080 & 0.779 & 0.2 & 0.05 \\
+% seeds, mAP@1: 0.036
+% seeds, mAP@3: 0.045
+FAST native (valid-cal, best F1) & 1/1 & 0.676 & 0.853 & 0.696 & 0.766 & 43.2 & 0.74 \\
+% seeds, mAP@1: 0.676
+% seeds, mAP@3: 0.853
+FAST native (valid-cal, best mAP) & 1/1 & 0.698 & 0.931 & 0.659 & 0.646 & 37.5 & 1.40 \\
+% seeds, mAP@1: 0.698
+% seeds, mAP@3: 0.931
+FAST adapted-sparse (default) & 1/1 & 0.807 & 0.948 & 0.794 & 0.782 & 53.4 & 0.85 \\
+% seeds, mAP@1: 0.807
+% seeds, mAP@3: 0.948
+FAST adapted-sparse (valid-cal, best F1) & 1/1 & 0.804 & 0.938 & 0.796 & 0.794 & 56.2 & 0.78 \\
+% seeds, mAP@1: 0.804
+% seeds, mAP@3: 0.938
+FAST adapted-sparse (valid-cal, best mAP) & 1/1 & 0.807 & 0.948 & 0.778 & 0.752 & 50.9 & 1.01 \\
+% seeds, mAP@1: 0.807
+% seeds, mAP@3: 0.948
+Geometric baseline (valid-cal, best F1) & 1/1 & 0.816 & 0.909 & 0.873 & 0.897 & 63.2 & 0.37 \\
+% seeds, mAP@1: 0.816
+% seeds, mAP@3: 0.909
+Geometric baseline (valid-cal, best mAP) & 1/1 & 0.833 & 0.934 & 0.478 & 0.330 & 2.4 & 6.65 \\
+% seeds, mAP@1: 0.833
+% seeds, mAP@3: 0.934
+E20 (14 blocks, RSD 0.3) + reflective ICP & 4/4 & 0.683 $\pm$ 0.139 & 0.730 $\pm$ 0.130 & 0.639 & 0.727 & 57.3 & 0.78 \\
+% seeds, mAP@1: s13 0.798, s17 0.541, s29 0.807, s42 0.588
+% seeds, mAP@3: s13 0.841, s17 0.611, s29 0.843, s42 0.623
+E20 (14 blocks, RSD 0.3) + Hybrid (valid-cal, best F1) & 4/4 & 0.901 $\pm$ 0.035 & 0.944 $\pm$ 0.013 & 0.918 & 0.931 & 73.2 & 0.25 \\
+% seeds, mAP@1: s13 0.927, s17 0.855, s29 0.931, s42 0.892
+% seeds, mAP@3: s13 0.955, s17 0.931, s29 0.955, s42 0.934
+E20 (14 blocks, RSD 0.3) + Hybrid (valid-cal, best mAP) & 4/4 & 0.910 $\pm$ 0.037 & 0.961 $\pm$ 0.017 & 0.579 & 0.423 & 11.4 & 4.76 \\
+% seeds, mAP@1: s13 0.937, s17 0.863, s29 0.941, s42 0.900
+% seeds, mAP@3: s13 0.974, s17 0.945, s29 0.976, s42 0.947
+L14-global (14 blocks, global, RSD 0.3) + reflective ICP & 3/3 & 0.794 $\pm$ 0.008 & 0.833 $\pm$ 0.004 & 0.756 & 0.852 & 69.9 & 0.45 \\
+% seeds, mAP@1: s13 0.798, s17 0.800, s42 0.785
+% seeds, mAP@3: s13 0.837, s17 0.835, s42 0.829
+L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best F1) & 3/3 & 0.929 $\pm$ 0.003 & 0.955 $\pm$ 0.000 & 0.934 & 0.944 & 76.5 & 0.21 \\
+% seeds, mAP@1: s13 0.930, s17 0.932, s42 0.927
+% seeds, mAP@3: s13 0.956, s17 0.955, s42 0.955
+L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best mAP) & 3/3 & 0.940 $\pm$ 0.005 & 0.975 $\pm$ 0.002 & 0.597 & 0.437 & 11.7 & 4.60 \\
+% seeds, mAP@1: s13 0.941, s17 0.943, s42 0.934
+% seeds, mAP@3: s13 0.977, s17 0.977, s42 0.973
+\bottomrule
+\end{tabular}

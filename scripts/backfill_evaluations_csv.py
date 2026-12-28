@@ -141,6 +141,13 @@ def main() -> int:
         npz = summary_path.parent / "predictions.npz"
 
         if not row["checkpoint_sha256"]:
+            src_mode = row["source_postprocess_mode"]
+            if row["model_type"] == "external" and src_mode.startswith(("fast_", "geometric_", "hybrid_", "reflective_icp")):
+                proto = "external_hybrid" if src_mode.startswith(("hybrid_", "reflective_icp")) else "external_baseline"
+                fill(row, "protocol", proto)
+                fill(row, "complete", True)
+                fill(row, "split", infer_split(row["dataset_path"]))
+                continue
             source = by_name[(re.sub(r"_[35]deg$", "_1deg", row["run_name"]), row["dataset_name"])]
             assert source is not row and source["checkpoint_sha256"], where
             source_summary = summaries[(source["timestamp_utc"], source["run_name"])]

@@ -148,8 +148,12 @@ def test_central_csv_has_unique_keys_and_full_provenance():
     assert len(set(keys)) == len(keys)
     for r in rows:
         where = (r["run_name"], r["dataset_name"])
-        assert len(r["checkpoint_sha256"]) == 64, where
-        assert r["split"] in ("valid", "test", "full") and r["head_type"] and r["protocol"], where
+        if r["protocol"] in ("external_baseline", "external_hybrid"):
+            assert len(r["predictions_sha256"]) == 64 and r["source_postprocess_mode"], where
+            assert r["split"] in ("valid", "test", "full") and r["complete"] == "True", where
+        else:
+            assert len(r["checkpoint_sha256"]) == 64, where
+            assert r["split"] in ("valid", "test", "full") and r["head_type"] and r["protocol"], where
         assert not r["dataset_name"].startswith("fold_"), where  # M-6: s13 folds had another name
     # Paper-protocol runs must state seed, epoch and that they finished
     for r in rows:

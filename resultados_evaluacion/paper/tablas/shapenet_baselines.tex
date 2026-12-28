@@ -1,0 +1,31 @@
+% External baselines, ShapeNet-850 full, n = 850 shapes (cylinder and revolution excluded)
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ & Exact@1$^\circ$ (\%) & FP/shape@1$^\circ$ \\
+\midrule
+FAST native (default) & 1/1 & 0.121 & 0.124 & 0.229 & 0.936 & 11.3 & 0.01 \\
+% seeds, mAP@1: 0.121
+% seeds, mAP@3: 0.124
+FAST native (valid-cal, best F1) & 1/1 & 0.781 & 0.881 & 0.709 & 0.634 & 56.0 & 0.56 \\
+% seeds, mAP@1: 0.781
+% seeds, mAP@3: 0.881
+FAST native (valid-cal, best mAP) & 1/1 & 0.794 & 0.908 & 0.629 & 0.510 & 47.5 & 0.94 \\
+% seeds, mAP@1: 0.794
+% seeds, mAP@3: 0.908
+FAST adapted-sparse (default) & 1/1 & 0.844 & 0.911 & 0.686 & 0.565 & 51.5 & 0.80 \\
+% seeds, mAP@1: 0.844
+% seeds, mAP@3: 0.911
+FAST adapted-sparse (valid-cal, best F1) & 1/1 & 0.839 & 0.904 & 0.721 & 0.616 & 56.8 & 0.64 \\
+% seeds, mAP@1: 0.839
+% seeds, mAP@3: 0.904
+FAST adapted-sparse (valid-cal, best mAP) & 1/1 & 0.845 & 0.912 & 0.668 & 0.540 & 49.6 & 0.89 \\
+% seeds, mAP@1: 0.845
+% seeds, mAP@3: 0.912
+Geometric baseline (valid-cal, best F1) & 1/1 & 0.852 & 0.885 & 0.627 & 0.484 & 41.1 & 1.14 \\
+% seeds, mAP@1: 0.852
+% seeds, mAP@3: 0.885
+Geometric baseline (valid-cal, best mAP) & 1/1 & 0.853 & 0.886 & 0.220 & 0.126 & 0.6 & 7.42 \\
+% seeds, mAP@1: 0.853
+% seeds, mAP@3: 0.886
+\bottomrule
+\end{tabular}

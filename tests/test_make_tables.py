@@ -199,3 +199,18 @@ def test_no_square_table_matches_exact_recomputation_and_detects_drift(tmp_path)
         dst.write_bytes(sp.read_bytes())
     with pytest.raises(mt.TableError, match="disagrees with evaluations.csv"):
         mt.build(_write(tmp_path, e14_rows), (e14_only,))
+
+
+def test_external_baselines_frozen_on_valid_without_leakage():
+    import json
+
+    base = mt.CSV_PATH.parent / "baselines_external"
+    frozen_files = sorted(base.rglob("*frozen.json"))
+    assert len(frozen_files) >= 10
+    for fp in frozen_files:
+        payload = json.loads(fp.read_text(encoding="utf-8"))
+        assert payload["calibration_split"] == "valid", fp
+        assert payload["calibration_dataset"].endswith("valid.h5"), fp
+        assert float(payload["epsilon_rate"]) == 0.01, fp
+        assert float(payload["angle_threshold_deg"]) == 1.0, fp
+        assert payload["operating_points"], fp
