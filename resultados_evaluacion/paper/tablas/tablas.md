@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `5c54a83a5b52d640`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `3cf590f2c73165ef`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -123,9 +123,9 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | `E20` (14 blq, RSD 0.3) + ICP reflexivo | 4/4 | s13 0.798 · s17 0.541 · s29 0.807 · s42 0.588 | 0.683 ± 0.139 | s13 0.841 · s17 0.611 · s29 0.843 · s42 0.623 | 0.730 ± 0.130 | 0.639 | 0.727 | 57.3 | 0.78 | 0.747 |
 | `E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 4/4 | s13 0.927 · s17 0.855 · s29 0.931 · s42 0.892 | 0.901 ± 0.035 | s13 0.955 · s17 0.931 · s29 0.955 · s42 0.934 | 0.944 ± 0.013 | 0.918 | 0.931 | 73.2 | 0.25 | 0.768 |
 | `E20` (14 blq, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 4/4 | s13 0.937 · s17 0.863 · s29 0.941 · s42 0.900 | 0.910 ± 0.037 | s13 0.974 · s17 0.945 · s29 0.976 · s42 0.947 | 0.961 ± 0.017 | 0.579 | 0.423 | 11.4 | 4.76 | 0.770 |
-| `L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo | 3/3 | s13 0.798 · s17 0.800 · s42 0.785 | 0.794 ± 0.008 | s13 0.837 · s17 0.835 · s42 0.829 | 0.833 ± 0.004 | 0.756 | 0.852 | 69.9 | 0.45 | 0.836 |
-| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 3/3 | s13 0.930 · s17 0.932 · s42 0.927 | 0.929 ± 0.003 | s13 0.956 · s17 0.955 · s42 0.955 | 0.955 ± 0.000 | 0.934 | 0.944 | 76.5 | 0.21 | 0.793 |
-| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 3/3 | s13 0.941 · s17 0.943 · s42 0.934 | 0.940 ± 0.005 | s13 0.977 · s17 0.977 · s42 0.973 | 0.975 ± 0.002 | 0.597 | 0.437 | 11.7 | 4.60 | 0.800 |
+| `L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo | 4/4 | s13 0.798 · s17 0.800 · s29 0.792 · s42 0.785 | 0.794 ± 0.006 | s13 0.837 · s17 0.835 · s29 0.834 · s42 0.829 | 0.833 ± 0.003 | 0.755 | 0.852 | 69.8 | 0.45 | 0.836 |
+| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 4/4 | s13 0.930 · s17 0.932 · s29 0.927 · s42 0.927 | 0.929 ± 0.002 | s13 0.956 · s17 0.955 · s29 0.956 · s42 0.955 | 0.955 ± 0.000 | 0.934 | 0.944 | 76.4 | 0.21 | 0.793 |
+| `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 4/4 | s13 0.941 · s17 0.943 · s29 0.938 · s42 0.934 | 0.939 ± 0.004 | s13 0.977 · s17 0.977 · s29 0.975 · s42 0.973 | 0.975 ± 0.002 | 0.597 | 0.437 | 11.7 | 4.60 | 0.800 |
 
 n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.
 
