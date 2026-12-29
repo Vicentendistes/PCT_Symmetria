@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `4c68f2e05b39e922`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `5c54a83a5b52d640`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -23,7 +23,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `L6-global` (6 blq, cabeza global, RSD 0.1) | 4/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 0.566 | 0.537 ± 0.035 | s13 0.763 · s17 0.748 · s29 0.768 · s42 0.788 | 0.767 ± 0.017 | 0.348 | 0.261 | 0.1 | 5.66 | 0.629 |
-| `L6-noFFN` (6 blq sin FFN, RSD 0.1) | 2/2 | s13 0.294 · s42 0.240 | 0.267 ± 0.038 | s13 0.598 · s42 0.584 | 0.591 ± 0.010 | 0.240 | 0.254 | 12.7 | 2.55 | 0.406 |
+| `L6-noFFN` (6 blq sin FFN, RSD 0.1) | 4/4 | s13 0.294 · s17 0.266 · s29 0.289 · s42 0.240 | 0.272 ± 0.025 | s13 0.598 · s17 0.592 · s29 0.606 · s42 0.584 | 0.595 ± 0.010 | 0.244 | 0.258 | 13.1 | 2.54 | 0.409 |
 | `L14-global` (14 blq, cabeza global, RSD 0.3) | 4/4 | s13 0.717 · s17 0.727 · s29 0.664 · s42 0.609 | 0.679 ± 0.054 | s13 0.790 · s17 0.778 · s29 0.768 · s42 0.750 | 0.772 ± 0.017 | 0.378 | 0.272 | 0.6 | 6.32 | 0.744 |
 | `L14-query` (14 blq, cabeza query, RSD 0.3) | 1/1 | s13 0.513 | 0.513 | s13 0.710 | 0.710 | 0.276 | 0.175 | 0.0 | 11.71 | 0.610 |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
