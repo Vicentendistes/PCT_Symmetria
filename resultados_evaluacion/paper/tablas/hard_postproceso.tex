@@ -9,12 +9,18 @@ Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ &
 6 blocks, global head, RSD 0.1, DBSCAN + mean, min\_samples 1 (chosen on validation) & 4/4 & 0.521 $\pm$ 0.053 & 0.805 $\pm$ 0.016 & 0.502 & 0.570 & 35.4 & 1.29 \\
 % seeds, mAP@1: s13 0.578, s17 0.527, s29 0.451, s42 0.529
 % seeds, mAP@3: s13 0.818, s17 0.793, s29 0.790, s42 0.820
-14 blocks, global head, RSD 0.3, none (fixed) & 3/3 & 0.684 $\pm$ 0.065 & 0.773 $\pm$ 0.021 & 0.382 & 0.277 & 0.6 & 6.23 \\
-% seeds, mAP@1: s13 0.717, s17 0.727, s42 0.609
-% seeds, mAP@3: s13 0.790, s17 0.778, s42 0.750
-14 blocks, global head, RSD 0.3, DBSCAN + mean, min_samples 1 (chosen on validation) & 3/3 & 0.731 $\pm$ 0.067 & 0.828 $\pm$ 0.015 & 0.664 & 0.750 & 63.7 & 0.76 \\
-% seeds, mAP@1: s13 0.751, s17 0.785, s42 0.656
-% seeds, mAP@3: s13 0.836, s17 0.837, s42 0.811
+14 blocks, global head, RSD 0.3, none (fixed) & 4/4 & 0.679 $\pm$ 0.054 & 0.772 $\pm$ 0.017 & 0.378 & 0.272 & 0.6 & 6.32 \\
+% seeds, mAP@1: s13 0.717, s17 0.727, s29 0.664, s42 0.609
+% seeds, mAP@3: s13 0.790, s17 0.778, s29 0.768, s42 0.750
+14 blocks, global head, RSD 0.3, DBSCAN + mean, min_samples 1 (chosen on validation) & 4/4 & 0.726 $\pm$ 0.055 & 0.828 $\pm$ 0.012 & 0.660 & 0.745 & 63.0 & 0.77 \\
+% seeds, mAP@1: s13 0.751, s17 0.785, s29 0.714, s42 0.656
+% seeds, mAP@3: s13 0.836, s17 0.837, s29 0.828, s42 0.811
+14 blocks, query head, RSD 0.3, none (fixed) & 1/1 & 0.513 & 0.710 & 0.276 & 0.175 & 0.0 & 11.71 \\
+% seeds, mAP@1: s13 0.513
+% seeds, mAP@3: s13 0.710
+14 blocks, query head, RSD 0.3, DBSCAN + mean, min_samples 1 (chosen on validation) & 1/1 & 0.599 & 0.883 & 0.620 & 0.700 & 38.8 & 0.90 \\
+% seeds, mAP@1: s13 0.599
+% seeds, mAP@3: s13 0.883
 PointNet, dense head, RSD 0.3, DBSCAN + mean (fixed) & 3/3 & 0.113 $\pm$ 0.005 & 0.280 $\pm$ 0.008 & 0.107 & 0.094 & 0.3 & 4.54 \\
 % seeds, mAP@1: s13 0.113, s17 0.108, s29 0.119
 % seeds, mAP@3: s13 0.276, s17 0.289, s29 0.275

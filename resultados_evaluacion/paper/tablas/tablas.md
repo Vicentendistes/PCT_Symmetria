@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `bbb1e4f1fcd88c18`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `4c68f2e05b39e922`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -23,8 +23,9 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `L6-global` (6 blq, cabeza global, RSD 0.1) | 4/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 0.566 | 0.537 ± 0.035 | s13 0.763 · s17 0.748 · s29 0.768 · s42 0.788 | 0.767 ± 0.017 | 0.348 | 0.261 | 0.1 | 5.66 | 0.629 |
-| `L6-noFFN` (6 blq sin FFN, RSD 0.1) | 1/1 | s13 0.294 | 0.294 | s13 0.598 | 0.598 | 0.261 | 0.282 | 15.7 | 2.35 | 0.428 |
-| `L14-global` (14 blq, cabeza global, RSD 0.3) | 3/3 | s13 0.717 · s17 0.727 · s42 0.609 | 0.684 ± 0.065 | s13 0.790 · s17 0.778 · s42 0.750 | 0.773 ± 0.021 | 0.382 | 0.277 | 0.6 | 6.23 | 0.748 |
+| `L6-noFFN` (6 blq sin FFN, RSD 0.1) | 2/2 | s13 0.294 · s42 0.240 | 0.267 ± 0.038 | s13 0.598 · s42 0.584 | 0.591 ± 0.010 | 0.240 | 0.254 | 12.7 | 2.55 | 0.406 |
+| `L14-global` (14 blq, cabeza global, RSD 0.3) | 4/4 | s13 0.717 · s17 0.727 · s29 0.664 · s42 0.609 | 0.679 ± 0.054 | s13 0.790 · s17 0.778 · s29 0.768 · s42 0.750 | 0.772 ± 0.017 | 0.378 | 0.272 | 0.6 | 6.32 | 0.744 |
+| `L14-query` (14 blq, cabeza query, RSD 0.3) | 1/1 | s13 0.513 | 0.513 | s13 0.710 | 0.710 | 0.276 | 0.175 | 0.0 | 11.71 | 0.610 |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
 | `E20 + warmup5` (14 blq, RSD 0.3, 5 ép de warmup) | 2/2 | s17 0.646 · s42 0.652 | 0.649 ± 0.004 | s17 0.825 · s42 0.829 | 0.827 ± 0.003 | 0.595 | 0.655 | 52.1 | 1.08 | 0.719 |
 | `E21 sin SO(3)` (14 blq, RSD 0.3, sin rotación SO(3)) | 1/1 | s13 0.497 | 0.497 | s13 0.789 | 0.789 | 0.483 | 0.517 | 36.9 | 1.61 | 0.596 |
@@ -40,14 +41,16 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Con 1 o 2 
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `L6-global` (6 blq, cabeza global, RSD 0.1), none (fijo) | 4/4 | s13 0.565 · s17 0.519 · s29 0.496 · s42 0.566 | 0.537 ± 0.035 | s13 0.763 · s17 0.748 · s29 0.768 · s42 0.788 | 0.767 ± 0.017 | 0.348 | 0.261 | 0.1 | 5.66 | 0.629 |
 | `L6-global` (6 blq, cabeza global, RSD 0.1), DBSCAN + mean, min_samples 1 (valid) | 4/4 | s13 0.578 · s17 0.527 · s29 0.451 · s42 0.529 | 0.521 ± 0.053 | s13 0.818 · s17 0.793 · s29 0.790 · s42 0.820 | 0.805 ± 0.016 | 0.502 | 0.570 | 35.4 | 1.29 | 0.612 |
-| `L14-global` (14 blq, cabeza global, RSD 0.3), none (fijo) | 3/3 | s13 0.717 · s17 0.727 · s42 0.609 | 0.684 ± 0.065 | s13 0.790 · s17 0.778 · s42 0.750 | 0.773 ± 0.021 | 0.382 | 0.277 | 0.6 | 6.23 | 0.748 |
-| `L14-global` (14 blq, cabeza global, RSD 0.3), DBSCAN + mean, min_samples 1 (valid) | 3/3 | s13 0.751 · s17 0.785 · s42 0.656 | 0.731 ± 0.067 | s13 0.836 · s17 0.837 · s42 0.811 | 0.828 ± 0.015 | 0.664 | 0.750 | 63.7 | 0.76 | 0.785 |
+| `L14-global` (14 blq, cabeza global, RSD 0.3), none (fijo) | 4/4 | s13 0.717 · s17 0.727 · s29 0.664 · s42 0.609 | 0.679 ± 0.054 | s13 0.790 · s17 0.778 · s29 0.768 · s42 0.750 | 0.772 ± 0.017 | 0.378 | 0.272 | 0.6 | 6.32 | 0.744 |
+| `L14-global` (14 blq, cabeza global, RSD 0.3), DBSCAN + mean, min_samples 1 (valid) | 4/4 | s13 0.751 · s17 0.785 · s29 0.714 · s42 0.656 | 0.726 ± 0.055 | s13 0.836 · s17 0.837 · s29 0.828 · s42 0.811 | 0.828 ± 0.012 | 0.660 | 0.745 | 63.0 | 0.77 | 0.782 |
+| `L14-query` (14 blq, cabeza query, RSD 0.3), none (fijo) | 1/1 | s13 0.513 | 0.513 | s13 0.710 | 0.710 | 0.276 | 0.175 | 0.0 | 11.71 | 0.610 |
+| `L14-query` (14 blq, cabeza query, RSD 0.3), DBSCAN + mean, min_samples 1 (valid) | 1/1 | s13 0.599 | 0.599 | s13 0.883 | 0.883 | 0.620 | 0.700 | 38.8 | 0.90 | 0.680 |
 | `PND` (PointNet, cabeza densa, RSD 0.3), DBSCAN + mean (fijo) | 3/3 | s13 0.113 · s17 0.108 · s29 0.119 | 0.113 ± 0.005 | s13 0.276 · s17 0.289 · s29 0.275 | 0.280 ± 0.008 | 0.107 | 0.094 | 0.3 | 4.54 | 0.285 |
 | `PND` (PointNet, cabeza densa, RSD 0.3), slot_agg_nms (valid) | 3/3 | s13 0.119 · s17 0.118 · s29 0.122 | 0.120 ± 0.002 | s13 0.276 · s17 0.288 · s29 0.271 | 0.279 ± 0.009 | 0.105 | 0.086 | 0.1 | 5.35 | 0.294 |
 | `PND` + pooling ponderado, DBSCAN + mean (fijo) | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
 | `PND` + pooling ponderado, slot_agg_nms (valid) | 1/1 | s13 0.083 | 0.083 | s13 0.192 | 0.192 | 0.080 | 0.065 | 0.1 | 5.74 | 0.261 |
 
-n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás (en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). En `L14-global` (s13, s17 y s42), valid elige `DBSCAN+mean` en 3/3 semillas (s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s42 `0.650` > `0.629` > `0.608`). `PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. `E14`, `E16`, `E19` y `E20` no tienen barrido en valid.
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás (en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). En `L14-global` (4/4 semillas), valid elige `DBSCAN+mean` unánimemente (s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s29 `0.704` > `0.685` > `0.659`; s42 `0.650` > `0.629` > `0.608`). En `L14-query` s13, valid también elige `DBSCAN+mean` (`0.592` > `0.515` > `0.509`). `PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. `E14`, `E16`, `E19` y `E20` no tienen barrido en valid.
 
 ## Robustez sin categoría square (I-11), Symmetria Hard-100k, test
 
@@ -60,7 +63,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). El modo se
 | `E16` (14 blq, RSD 0.1) | 4/4 | s13 0.675 · s17 0.245 · s29 0.437 · s42 0.428 | 0.446 ± 0.176 | s13 0.813 · s17 0.612 · s29 0.726 · s42 0.658 | 0.702 ± 0.088 | 0.392 | 0.437 | 31.3 | 1.77 | 0.534 |
 | `E20` (14 blq, RSD 0.3) | 4/4 | s13 0.692 · s17 0.236 · s29 0.752 · s42 0.428 | 0.527 ± 0.240 | s13 0.814 · s17 0.565 · s29 0.820 · s42 0.648 | 0.712 ± 0.126 | 0.469 | 0.540 | 41.9 | 1.28 | 0.609 |
 | `L6-global` (6 blq, cabeza global, RSD 0.1) | 4/4 | s13 0.569 · s17 0.541 · s29 0.513 · s42 0.573 | 0.549 ± 0.028 | s13 0.744 · s17 0.737 · s29 0.760 · s42 0.771 | 0.753 ± 0.015 | 0.335 | 0.249 | 0.1 | 5.77 | 0.629 |
-| `L14-global` (14 blq, cabeza global, RSD 0.3) | 3/3 | s13 0.705 · s17 0.711 · s42 0.625 | 0.681 ± 0.048 | s13 0.766 · s17 0.753 · s42 0.732 | 0.750 ± 0.017 | 0.351 | 0.251 | 0.4 | 6.60 | 0.748 |
+| `L14-global` (14 blq, cabeza global, RSD 0.3) | 4/4 | s13 0.705 · s17 0.711 · s29 0.662 · s42 0.625 | 0.676 ± 0.040 | s13 0.766 · s17 0.753 · s29 0.745 · s42 0.732 | 0.749 ± 0.014 | 0.347 | 0.247 | 0.4 | 6.70 | 0.744 |
 
 n = 6992 figuras (sin `cylinder`, `revolution` ni `square`; `All` las incluye). Excluye `square` por defecto de anotación en Symmetria (`I-11`); recalculado de forma exacta desde `metrics.by_category` del `summary.json` verificado de cada corrida.
 
@@ -77,6 +80,7 @@ n = 8877 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | F1@1° | Precisión@1° | Exacta@1° (%) | FP/fig@1° | mAP@1° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `E20` tesis, sin ajuste | 1/1 | s13 0.216 | 0.216 | s13 0.506 | 0.506 | 0.128 | 0.081 | 0.1 | 4.02 | 0.216 |
+| `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.215 · s17 0.183 · s29 0.184 · s42 0.151 | 0.183 ± 0.026 | s13 0.479 · s17 0.471 · s29 0.440 · s42 0.374 | 0.441 ± 0.048 | 0.117 | 0.076 | 0.1 | 3.56 | 0.183 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.312 · s17 0.289 · s29 0.305 | 0.302 ± 0.012 | s13 0.679 · s17 0.648 · s29 0.658 | 0.662 ± 0.016 | 0.174 | 0.113 | 0.3 | 3.64 | 0.302 |
 | Desde cero en ShapeNet | 3/3 | s13 0.004 · s17 0.004 · s29 0.003 | 0.004 ± 0.000 | s13 0.024 · s17 0.037 · s29 0.027 | 0.029 ± 0.007 | 0.001 | 0.000 | 0.0 | 24.21 | 0.004 |
 
@@ -87,6 +91,7 @@ n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `E20` tesis, sin ajuste | 1/1 | s13 0.035 | 0.035 | s13 0.111 | 0.111 | s13 0.151 | 0.151 | 0.053 | 0.034 | 0.0 | 5.28 | 0.111 |
+| `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.026 · s17 0.022 · s29 0.015 · s42 0.015 | 0.020 ± 0.006 | s13 0.131 · s17 0.131 · s29 0.089 · s42 0.078 | 0.107 ± 0.028 | s13 0.159 · s17 0.175 · s29 0.123 · s42 0.147 | 0.151 ± 0.022 | 0.060 | 0.041 | 0.3 | 4.09 | 0.107 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.066 · s17 0.035 · s29 0.048 | 0.050 ± 0.015 | s13 0.179 · s17 0.164 · s29 0.178 | 0.174 ± 0.008 | s13 0.244 · s17 0.231 · s29 0.236 | 0.237 ± 0.006 | 0.074 | 0.047 | 0.2 | 5.43 | 0.174 |
 | Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.001 ± 0.001 | s13 0.006 · s17 0.008 · s29 0.009 | 0.008 ± 0.001 | s13 0.015 · s17 0.021 · s29 0.021 | 0.019 ± 0.003 | 0.002 | 0.001 | 0.0 | 25.85 | 0.008 |
 
@@ -97,6 +102,7 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | Modelo | Semillas | mAP@1° por semilla | mAP@1° | mAP@3° por semilla | mAP@3° | mAP@5° por semilla | mAP@5° | F1@3° | Precisión@3° | Exacta@3° (%) | FP/fig@3° | mAP@3° All |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `E20` tesis, sin ajuste | 1/1 | s13 0.009 | 0.009 | s13 0.050 | 0.050 | s13 0.093 | 0.093 | 0.035 | 0.022 | 0.0 | 5.00 | 0.050 |
+| `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.023 · s17 0.023 · s29 0.015 · s42 0.005 | 0.016 ± 0.009 | s13 0.094 · s17 0.102 · s29 0.071 · s42 0.068 | 0.083 ± 0.017 | s13 0.143 · s17 0.134 · s29 0.093 · s42 0.122 | 0.123 ± 0.022 | 0.053 | 0.035 | 0.1 | 4.55 | 0.083 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.024 · s17 0.022 · s29 0.019 | 0.022 ± 0.002 | s13 0.110 · s17 0.103 · s29 0.099 | 0.104 ± 0.005 | s13 0.156 · s17 0.157 · s29 0.152 | 0.155 ± 0.002 | 0.055 | 0.035 | 0.0 | 5.02 | 0.104 |
 | Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.000 ± 0.000 | s13 0.001 · s17 0.007 · s29 0.004 | 0.004 ± 0.003 | s13 0.005 · s17 0.016 · s29 0.015 | 0.012 ± 0.006 | 0.002 | 0.001 | 0.0 | 25.98 | 0.004 |
 

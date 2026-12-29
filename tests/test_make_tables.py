@@ -129,7 +129,17 @@ def test_check_detects_an_outdated_file(tmp_path, capsys):
 
 
 def test_only_the_robustness_table_departs_from_the_fixed_postprocess():
-    assert {t.name for t in mt.TABLES for m in t.models if m.post is not None} == {"hard_postproceso"}
+    # Hard-100k tables fix one post-process per head; transfer zero-shot L14-global uses its Hard valid-chosen DBSCAN_MS1.
+    hard_departers = {t.name for t in mt.TABLES if t.name.startswith("hard") for m in t.models if m.post is not None}
+    assert hard_departers == {"hard_postproceso"}
+    transfer_departers = {
+        (t.name, m.post) for t in mt.TABLES if not t.name.startswith("hard") for m in t.models if m.post is not None
+    }
+    assert transfer_departers <= {
+        ("shapenet", mt.DBSCAN_MS1),
+        ("scanobject", mt.DBSCAN_MS1),
+        ("scanobject_fondo", mt.DBSCAN_MS1),
+    }
 
 
 def test_postprocess_chosen_on_valid_is_the_best_of_its_sweep():
@@ -141,7 +151,9 @@ def test_postprocess_chosen_on_valid_is_the_best_of_its_sweep():
         "t2_6_pct_mha_l6_global_head/L6G_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
         "t2_6_pct_mha_l14_global_head/L14G_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
         "t2_6_pct_mha_l14_global_head/L14G_s17_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
+        "t2_6_pct_mha_l14_global_head/L14G_s29_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
         "t2_6_pct_mha_l14_global_head/L14G_s42_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
+        "t2_6_pct_mha_l14_query_head/L14Q_s13_valid_ppgrid_ms1/*": mt.DBSCAN_MS1,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s13_*": mt.SLOT_AGG_NMS,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s17_*": mt.SLOT_AGG_NMS,
         "t1_2_pointnet_dense/sweep_valid_hard100k/PND_s29_*": mt.SLOT_AGG_NMS,

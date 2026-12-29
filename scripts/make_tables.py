@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CSV_PATH = ROOT / "resultados_evaluacion" / "paper" / "evaluations.csv"
 OUT_DIR = ROOT / "resultados_evaluacion" / "paper" / "tablas"
 
-POSTPROCESS = {"dense": ("dbscan", 0.9, 0.015, 10, "mean"), "global": ("none", 0.9)}
+POSTPROCESS = {"dense": ("dbscan", 0.9, 0.015, 10, "mean"), "global": ("none", 0.9), "query_attn": ("none", 0.9)}
 # Chosen on valid.h5, never on test (sweeps in resultados_evaluacion/paper/*/*valid*).
 DBSCAN_MS1 = ("dbscan", 0.9, 0.015, 1, "mean")
 SLOT_AGG_NMS = ("slot_agg_nms", 0.9, 0.015, 10, "mean")
@@ -116,8 +116,9 @@ L6G = replace(
     _pct("L6-global", "6 blq, cabeza global, RSD 0.1", "6 blocks, global head, RSD 0.1", "L6G_s{s}_hard100k", 6, 0.1, SEEDS4, "global"),
     alt_run="L6G_s{s}_hard100k__none",
 )
-L6_NOFFN = _pct("L6-noFFN", "6 blq sin FFN, RSD 0.1", "6 blocks, no FFN, RSD 0.1", "T2_pct_mha_l6_no_ffn_hard100k_seed_{s}", 6, 0.1, (13,), "dense")
-L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, (13, 17, 42), "global")
+L6_NOFFN = _pct("L6-noFFN", "6 blq sin FFN, RSD 0.1", "6 blocks, no FFN, RSD 0.1", "T2_pct_mha_l6_no_ffn_hard100k_seed_{s}", 6, 0.1, (13, 42), "dense")
+L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, SEEDS4, "global")
+L14Q = _pct("L14-query", "14 blq, cabeza query, RSD 0.3", "14 blocks, query head, RSD 0.3", "T2_pct_mha_l14_query_head_hard100k_seed_{s}", 14, 0.3, (13,), "query_attn")
 WARM = _pct("E16 + warmup5", "14 blq, RSD 0.1, 5 ép de warmup", "14 blocks, RSD 0.1, warmup", "I10_e16_warmup5_200_seed_{s}", 14, 0.1, (13, 17))
 WARM_E20 = _pct("E20 + warmup5", "14 blq, RSD 0.3, 5 ép de warmup", "14 blocks, RSD 0.3, warmup", "I10_e20_warmup5_200_seed_{s}", 14, 0.3, (17, 42))
 E21_NOROT = _pct("E21 sin SO(3)", "14 blq, RSD 0.3, sin rotación SO(3)", "14 blocks, RSD 0.3, no SO(3) rot.", "T2_pct_mha_l14_rsd03_no_rot_hard100k_seed_{s}", 14, 0.3, (13,), "dense")
@@ -152,10 +153,27 @@ def _external_baselines(split_tag: str) -> tuple[Model, ...]:
     )
 
 
-def _transfer(suffix: str, zero_shot_run: str) -> tuple[Model, ...]:
+def _transfer(suffix: str, zero_shot_run: str, l14g_zs_run: str | None = None) -> tuple[Model, ...]:
     pct = dict(encoder="PCT_MHA", head="dense", w_rsd=0.3, blocks=14)
-    return (
-        Model("`E20` tesis, sin ajuste", "Zero-shot", zero_shot_run, (13,), protocol="tesis", **pct),
+    out = [
+        Model("`E20` tesis, sin ajuste", "Zero-shot (E20 thesis)", zero_shot_run, (13,), protocol="tesis", **pct),
+    ]
+    if l14g_zs_run is not None:
+        out.append(
+            Model(
+                "`L14-global`, sin ajuste (`DBSCAN+mean ms=1`)",
+                "Zero-shot (L14-global, DBSCAN+mean ms=1)",
+                l14g_zs_run,
+                SEEDS4,
+                encoder="PCT_MHA",
+                head="global",
+                w_rsd=0.3,
+                blocks=14,
+                protocol="paper",
+                post=DBSCAN_MS1,
+            )
+        )
+    out += [
         Model(
             "`E20` tesis + ajuste en ShapeNet",
             "Fine-tuned on ShapeNet",
@@ -173,7 +191,8 @@ def _transfer(suffix: str, zero_shot_run: str) -> tuple[Model, ...]:
             first_seed_run="E20_shapenet_scratch_fold{f}_" + suffix,
             **pct,
         ),
-    )
+    ]
+    return tuple(out)
 
 
 def _both_modes(
@@ -204,7 +223,7 @@ TABLES = (
         "Ablaciones en Symmetria Hard-100k, test",
         "Ablations, Symmetria Hard-100k test",
         HARD,
-        (L6G, L6_NOFFN, L14G, WARM, WARM_E20, E21_NOROT, PND10M, PNDW, PNGW),
+        (L6G, L6_NOFFN, L14G, L14Q, WARM, WARM_E20, E21_NOROT, PND10M, PNDW, PNGW),
         note="Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.",
     ),
     Table(
@@ -223,13 +242,22 @@ TABLES = (
                 alt_run="T2_pct_mha_l14_global_head_hard100k_seed_{s}_hard__dbscan_mean",
                 post=DBSCAN_MS1,
             ),
+            replace(L14Q, label=f"{L14Q.label}, none (fijo)", label_en=f"{L14Q.label_en}, none (fixed)"),
+            replace(
+                L14Q,
+                label=f"{L14Q.label}, DBSCAN + mean, min_samples 1 (valid)",
+                label_en=f"{L14Q.label_en}, DBSCAN + mean, min_samples 1 (chosen on validation)",
+                run="T2_pct_mha_l14_query_head_hard100k_seed_{s}_hard__dbscan_mean",
+                post=DBSCAN_MS1,
+            ),
             *_both_modes(PND, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
             *_both_modes(PNDW, "_slotnms", SLOT_AGG_NMS, "slot_agg_nms"),
         ),
         note="El modo se eligió por mAP en valid. En `L6-global` se eligió con s13 y se aplicó igual a las demás "
         "(en valid de s29 y s42 gana `none` a 1°, igual que en test, aunque `DBSCAN+mean` gana 4/4 a 3°). "
-        "En `L14-global` (s13, s17 y s42), valid elige `DBSCAN+mean` en 3/3 semillas "
-        "(s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s42 `0.650` > `0.629` > `0.608`). "
+        "En `L14-global` (4/4 semillas), valid elige `DBSCAN+mean` unánimemente "
+        "(s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s29 `0.704` > `0.685` > `0.659`; s42 `0.650` > `0.629` > `0.608`). "
+        "En `L14-query` s13, valid también elige `DBSCAN+mean` (`0.592` > `0.515` > `0.509`). "
         "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
         "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
     ),
@@ -255,7 +283,7 @@ TABLES = (
         "ShapeNet-850, test de 3 folds",
         "ShapeNet-850, 3-fold test",
         "ShapeNet_Symmetry_850-folds/fold_{f}",
-        _transfer("shapenet_fold{f}_test_1deg", "E20_zeroshot_fold{f}_shapenet_fold{f}_test_1deg"),
+        _transfer("shapenet_fold{f}_test_1deg", "E20_zeroshot_fold{f}_shapenet_fold{f}_test_1deg", "L14G_s{s}_zeroshot_shapenet_fold{f}_dbscan_ms1"),
         folds=FOLDS,
         note=FOLD_NOTE,
     ),
@@ -264,7 +292,7 @@ TABLES = (
         "ScanObject sin fondo",
         "ScanObject, object only",
         "ScanObject_Symmetry_Final-preproc_scanobject",
-        _transfer("scanobject_objonly_1deg", "E20_scanobject_objonly_mean_1deg"),
+        _transfer("scanobject_objonly_1deg", "E20_scanobject_objonly_mean_1deg", "L14G_s{s}_zeroshot_scanobject_objonly_dbscan_ms1"),
         degrees=(1, 3, 5),
         detail=3,
         folds=FOLDS,
@@ -276,7 +304,7 @@ TABLES = (
         "ScanObject con fondo",
         "ScanObject, with background",
         "ScanObject_Symmetry_Final-preproc_scanobject_bg",
-        _transfer("scanobject_withbg_1deg", "E20_scanobject_withbg_mean_1deg"),
+        _transfer("scanobject_withbg_1deg", "E20_scanobject_withbg_mean_1deg", "L14G_s{s}_zeroshot_scanobject_withbg_dbscan_ms1"),
         degrees=(1, 3, 5),
         detail=3,
         folds=FOLDS,

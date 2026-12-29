@@ -3,10 +3,14 @@
 \toprule
 Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & mAP@5$^\circ$ & F1@3$^\circ$ & Prec.@3$^\circ$ & Exact@3$^\circ$ (\%) & FP/shape@3$^\circ$ \\
 \midrule
-Zero-shot & 1/1 & 0.035 & 0.111 & 0.151 & 0.053 & 0.034 & 0.0 & 5.28 \\
+Zero-shot (E20 thesis) & 1/1 & 0.035 & 0.111 & 0.151 & 0.053 & 0.034 & 0.0 & 5.28 \\
 % seeds, mAP@1: s13 0.035
 % seeds, mAP@3: s13 0.111
 % seeds, mAP@5: s13 0.151
+Zero-shot (L14-global, DBSCAN+mean ms=1) & 4/4 & 0.020 $\pm$ 0.006 & 0.107 $\pm$ 0.028 & 0.151 $\pm$ 0.022 & 0.060 & 0.041 & 0.3 & 4.09 \\
+% seeds, mAP@1: s13 0.026, s17 0.022, s29 0.015, s42 0.015
+% seeds, mAP@3: s13 0.131, s17 0.131, s29 0.089, s42 0.078
+% seeds, mAP@5: s13 0.159, s17 0.175, s29 0.123, s42 0.147
 Fine-tuned on ShapeNet & 3/3 & 0.050 $\pm$ 0.015 & 0.174 $\pm$ 0.008 & 0.237 $\pm$ 0.006 & 0.074 & 0.047 & 0.2 & 5.43 \\
 % seeds, mAP@1: s13 0.066, s17 0.035, s29 0.048
 % seeds, mAP@3: s13 0.179, s17 0.164, s29 0.178
