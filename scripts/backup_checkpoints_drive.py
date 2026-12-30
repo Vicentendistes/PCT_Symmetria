@@ -1,17 +1,10 @@
-"""Segunda copia de los checkpoints en Google Drive (herramienta del PC).
+"""Implementación histórica del respaldo de checkpoints por CLI.
 
-Sube cada ``*.ckpt`` de ``logs/<raiz>/`` a ``MyDrive/paper_checkpoints_backup/<raiz>/...``
-con la misma ruta relativa, usando el CLI ``gws`` (OAuth con el permiso
-``drive.file``). Es idempotente: si en Drive ya existe el archivo con el mismo
-MD5, no lo vuelve a subir.
-
-Escribe ``resultados_entrenamiento/checkpoint_backup_manifest.csv`` (versionado en
-git) con ruta, tamano, SHA-256, MD5 e id de Drive de cada checkpoint, para poder
-verificar cualquier copia mas adelante.
-
-Uso:
-    python scripts/backup_checkpoints_drive.py                 # paper_relela, paper_colab, paper_cenia, relela
-    python scripts/backup_checkpoints_drive.py --roots paper_relela --dry-run
+Para las subidas vigentes, seguir el protocolo del Paper Hub
+``01_protocolo_chats_y_revision.md`` y usar el MCP ``google-workspace``
+de la cuenta personal. Este script histórico llama al CLI ``gws``
+y puede reemplazar archivos. Se conserva como referencia para los respaldos
+previos y el formato de ``checkpoint_backup_manifest.csv``.
 """
 
 from __future__ import annotations
