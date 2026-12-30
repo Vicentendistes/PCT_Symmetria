@@ -1,0 +1,5020 @@
+{
+  "schema_version": "1.0",
+  "experiment": "I-12_rotation_consistency",
+  "timestamp_utc": "2026-12-30T06:09:25.507267+00:00",
+  "run_name": "L14G_s17_rot_i12",
+  "traceability": {
+    "dataset_name": "Symmetria-Hard-100k-preproc",
+    "dataset_path": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/paper_assets_cache/Symmetria-Hard-100k-preproc/test.h5",
+    "split": "test",
+    "num_shapes": 1000,
+    "shape_ids_sha256": "16d370e5afe7b9b98d44227e223a29a22171ca45dc087704cd163e08362c64ce",
+    "checkpoint_path": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/eval_l14g_s17_s42/seed_17/checkpoints/best.ckpt",
+    "checkpoint_sha256": "2d76890e609c59d40cf19e910a9b3acc8f2590022ad079482e2f668caa887388",
+    "predictions_path": "/mnt/wapol/scratch/ivan_sipiran/vimunoz/paper_evals/i12_rotation_consistency/L14G_s17/derotated_predictions.npz",
+    "predictions_sha256": "6728db26f390327c0892c7e860cbe857a818b152933434b763d481e3970da291",
+    "git_commit": "43d4374e1397747d34753a80896627c53ce34c69",
+    "git_dirty": false
+  },
+  "model": {
+    "model_type": "dense",
+    "head_type": "global",
+    "num_params_total": 10121476,
+    "hparams": {
+      "encoder_type": "PCT_MHA",
+      "learning_rate": 0.0001,
+      "weight_decay": 0.0001,
+      "amount_of_plane_normals_predicted": 32,
+      "w_conf": 1.0,
+      "w_vec": 1.0,
+      "w_cent": 1.0,
+      "w_rsd": 0.3,
+      "cent_mode": "plane",
+      "cent_reg_weight": 0.05,
+      "input_channels": 3,
+      "hidden_dim": 256,
+      "num_oa_layers": 14,
+      "num_heads": 8,
+      "mha_attention_mode": "standard",
+      "mha_share_qk": true,
+      "mha_attn_dropout": 0.0,
+      "mha_ffn_dropout": 0.0,
+      "mha_norm_type": "instance",
+      "mha_norm_affine": false,
+      "mha_residual_scale": 1.0,
+      "mha_ffn_ratio": 4,
+      "mha_use_sdpa": true,
+      "use_conf_logits": true,
+      "head_type": "global",
+      "pointnet_use_input_tnet": false,
+      "pointnet_width_scale": 1.0,
+      "query_head_dim": 256,
+      "query_head_heads": 8,
+      "query_head_layers": 2,
+      "query_head_dropout": 0.0,
+      "encoder_pooling": "weighted",
+      "fused_optimizer": true,
+      "compile_model": false,
+      "debug_nan_grads": false,
+      "gpu_random_rotation": true,
+      "warmup_epochs": 0,
+      "lr_schedule_epochs": null
+    }
+  },
+  "config": {
+    "subset_strategy": "stratified_category_k_gt",
+    "num_shapes_requested": 1000,
+    "num_shapes_evaluated": 1000,
+    "subset_seed": 20261230,
+    "exclude_categories": [
+      "cylinder",
+      "revolution"
+    ],
+    "num_rotations": 8,
+    "rotation_seed": 20261230,
+    "rotations_so3": [
+      [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      [
+        [
+          -0.9529005320229382,
+          -0.1985082957962767,
+          -0.2292924607798074
+        ],
+        [
+          0.12713930257639383,
+          -0.947858556751024,
+          0.29223236325611524
+        ],
+        [
+          -0.27534736935512893,
+          0.24931629087150287,
+          0.928453129293712
+        ]
+      ],
+      [
+        [
+          -0.9408262885982392,
+          0.3173560262047536,
+          0.11887408175876937
+        ],
+        [
+          0.3381199281750255,
+          0.8554240799806659,
+          0.39233220306284683
+        ],
+        [
+          0.022821236894139757,
+          0.40931014649133607,
+          -0.912109859132036
+        ]
+      ],
+      [
+        [
+          -0.9492245716074408,
+          -0.18643282519084287,
+          -0.2534078024608394
+        ],
+        [
+          -0.2162962923624115,
+          0.9716597940837844,
+          0.0953580540454331
+        ],
+        [
+          0.22844830173793235,
+          0.14532737612858132,
+          -0.9626480806507833
+        ]
+      ],
+      [
+        [
+          0.8099056786035441,
+          0.3593899499797581,
+          -0.463564079302182
+        ],
+        [
+          -0.579472745477787,
+          0.6127245922033542,
+          -0.5373824628304028
+        ],
+        [
+          0.09090725501393512,
+          0.7038518579664191,
+          0.7045058076574323
+        ]
+      ],
+      [
+        [
+          0.9346889017912491,
+          -0.1342912001297581,
+          0.3291238831139089
+        ],
+        [
+          0.08600994546857604,
+          0.9838202605015715,
+          0.157162286529284
+        ],
+        [
+          -0.34490425649556905,
+          -0.1185899177600248,
+          0.9311162576482646
+        ]
+      ],
+      [
+        [
+          0.9088911887220462,
+          0.3993818741354791,
+          0.12004551501600606
+        ],
+        [
+          0.2157608351769018,
+          -0.20399446155956213,
+          -0.9548997442961173
+        ],
+        [
+          -0.35688102929014254,
+          0.8938010842827708,
+          -0.2715797353775715
+        ]
+      ],
+      [
+        [
+          0.3667306764164895,
+          0.6459430122355472,
+          0.6695268746803016
+        ],
+        [
+          0.6354850193819874,
+          -0.699537452273886,
+          0.3268120912806571
+        ],
+        [
+          0.6794611108195814,
+          0.3056222796365298,
+          -0.6670289507012361
+        ]
+      ]
+    ],
+    "epsilon_rate": 0.01,
+    "angle_thresholds_deg": [
+      1.0,
+      3.0
+    ],
+    "postprocess_params": {
+      "mode": "dbscan",
+      "conf_threshold": 0.9,
+      "dbscan_eps": 0.015,
+      "dbscan_min_samples": 1,
+      "cluster_rep": "mean",
+      "dbscan_backend": "veronese_ball_tree",
+      "normalize_normals_before_dbscan": false
+    }
+  },
+  "runtime": {
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce GTX 1080 Ti",
+    "peak_vram_gb": 1.0777,
+    "batch_size": 64,
+    "workers": 4,
+    "amp": "none",
+    "tf32": false,
+    "io_h5_s": 0.6209,
+    "gpu_forward_s": 68.9637,
+    "postprocess_s": 6.4567,
+    "inference_wall_s": 79.6838,
+    "analysis_wall_s": 17.9091
+  },
+  "rotational_stability": {
+    "vs_identity": {
+      "num_pairs": 7000,
+      "num_matched_plane_pairs": 19921,
+      "both_empty_pairs": 40,
+      "one_empty_pairs": 190,
+      "matched_pair_coverage_rate": 0.9671428571428572,
+      "exact_count_match_rate": 0.856,
+      "mean_abs_count_diff": 0.24771428571428572,
+      "median_deg": 0.5199455382638294,
+      "mean_deg": 2.2009772937547587,
+      "p25_deg": 0.30789074942634514,
+      "p75_deg": 0.9094465445560357,
+      "p90_deg": 2.527790971910462,
+      "pct_lt_1deg": 77.99809246523769,
+      "pct_lt_2deg": 88.9463380352392,
+      "pct_lt_5deg": 91.89799708849958,
+      "shape_median_deg_median": 0.4826709020899962,
+      "shape_median_deg_mean": 2.042443996201186,
+      "num_shapes_with_matched_pairs": 982,
+      "median_dist_rel": 0.00015938153192638225,
+      "pct_dist_rel_lt_eps": 100.0,
+      "micro_set_f1_ang_1deg": 0.7474504521839522,
+      "micro_set_f1_ang_2deg": 0.8523667500481047,
+      "micro_set_f1_geom_1deg": 0.7474504521839522,
+      "micro_set_f1_geom_2deg": 0.8523667500481047
+    },
+    "all_pairs": {
+      "num_pairs": 28000,
+      "num_matched_plane_pairs": 79618,
+      "both_empty_pairs": 202,
+      "one_empty_pairs": 730,
+      "matched_pair_coverage_rate": 0.9667142857142857,
+      "exact_count_match_rate": 0.8578928571428571,
+      "mean_abs_count_diff": 0.2325,
+      "median_deg": 0.5193052397949973,
+      "mean_deg": 2.2481622793987683,
+      "p25_deg": 0.30574750864620615,
+      "p75_deg": 0.9069197620531887,
+      "p90_deg": 2.604088840774276,
+      "pct_lt_1deg": 78.11675751714436,
+      "pct_lt_2deg": 88.80906327714838,
+      "pct_lt_5deg": 91.74684116657036,
+      "shape_median_deg_median": 0.5010522836523859,
+      "shape_median_deg_mean": 2.1392914579000415,
+      "num_shapes_with_matched_pairs": 999,
+      "median_dist_rel": 0.00016441249334862986,
+      "pct_dist_rel_lt_eps": 100.0,
+      "micro_set_f1_ang_1deg": 0.7504856829124081,
+      "micro_set_f1_ang_2deg": 0.8532091272187564,
+      "micro_set_f1_geom_1deg": 0.7504856829124081,
+      "micro_set_f1_geom_2deg": 0.8532091272187564
+    },
+    "non_identity_pairs": {
+      "num_pairs": 21000,
+      "num_matched_plane_pairs": 59697,
+      "both_empty_pairs": 162,
+      "one_empty_pairs": 540,
+      "matched_pair_coverage_rate": 0.9665714285714285,
+      "exact_count_match_rate": 0.8585238095238096,
+      "mean_abs_count_diff": 0.22742857142857142,
+      "median_deg": 0.5190954366797119,
+      "mean_deg": 2.263907996922503,
+      "p25_deg": 0.3049911728093078,
+      "p75_deg": 0.9058033999893466,
+      "p90_deg": 2.6323860196552835,
+      "pct_lt_1deg": 78.156356265809,
+      "pct_lt_2deg": 88.76325443489623,
+      "pct_lt_5deg": 91.6964001541116,
+      "shape_median_deg_median": 0.5028035568043016,
+      "shape_median_deg_mean": 2.3321119922192626,
+      "num_shapes_with_matched_pairs": 997,
+      "median_dist_rel": 0.00016584604151957173,
+      "pct_dist_rel_lt_eps": 100.0,
+      "micro_set_f1_ang_1deg": 0.7515019731013932,
+      "micro_set_f1_ang_2deg": 0.8534911814447934,
+      "micro_set_f1_geom_1deg": 0.7515019731013932,
+      "micro_set_f1_geom_2deg": 0.8534911814447934
+    }
+  },
+  "accuracy_vs_gt": {
+    "at_1deg": {
+      "angle_threshold_deg": 1.0,
+      "per_rotation": [
+        {
+          "rotation_idx": 0,
+          "is_identity": true,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2983,
+            "total_tp": 2410,
+            "total_fp": 573,
+            "total_fn": 1418,
+            "mAP_symmetria": 0.883296,
+            "mAP_standard": 0.772609,
+            "PHC": 0.868,
+            "micro_precision": 0.807911,
+            "micro_recall": 0.629572,
+            "micro_f1": 0.707679,
+            "fp_per_shape": 0.573,
+            "pred_per_shape": 2.983,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.838563,
+            "macro_recall_per_shape": 0.786376,
+            "macro_f1_per_shape": 0.792938,
+            "exact_match_rate": 0.692,
+            "mae_deg_micro": 0.397993,
+            "median_angle_deg_micro": 0.372946,
+            "mae_deg_macro": 0.39906,
+            "mean_dist_err_micro": 0.001029,
+            "mean_dist_err_rel_diag_micro": 0.000431,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.892026,
+                0.879026,
+                0.815376,
+                0.786067,
+                0.785033,
+                0.782467,
+                0.767067,
+                0.7563,
+                0.7298,
+                0.692,
+                0.692
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2983,
+            "total_tp": 2410,
+            "total_fp": 573,
+            "total_fn": 1418,
+            "mAP_symmetria": 0.883296,
+            "mAP_standard": 0.772609,
+            "PHC": 0.868,
+            "micro_precision": 0.807911,
+            "micro_recall": 0.629572,
+            "micro_f1": 0.707679,
+            "fp_per_shape": 0.573,
+            "pred_per_shape": 2.983,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.838563,
+            "macro_recall_per_shape": 0.786376,
+            "macro_f1_per_shape": 0.792938,
+            "exact_match_rate": 0.692,
+            "mae_deg_micro": 0.397993,
+            "median_angle_deg_micro": 0.372946,
+            "mae_deg_macro": 0.39906,
+            "mean_dist_err_micro": 0.001029,
+            "mean_dist_err_rel_diag_micro": 0.000431,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.892026,
+                0.879026,
+                0.815376,
+                0.786067,
+                0.785033,
+                0.782467,
+                0.767067,
+                0.7563,
+                0.7298,
+                0.692,
+                0.692
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 1,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2980,
+            "total_tp": 2419,
+            "total_fp": 561,
+            "total_fn": 1409,
+            "mAP_symmetria": 0.888085,
+            "mAP_standard": 0.775961,
+            "PHC": 0.875,
+            "micro_precision": 0.811745,
+            "micro_recall": 0.631923,
+            "micro_f1": 0.710635,
+            "fp_per_shape": 0.561,
+            "pred_per_shape": 2.98,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.839165,
+            "macro_recall_per_shape": 0.790229,
+            "macro_f1_per_shape": 0.795998,
+            "exact_match_rate": 0.701,
+            "mae_deg_micro": 0.399155,
+            "median_angle_deg_micro": 0.361529,
+            "mae_deg_macro": 0.399692,
+            "mean_dist_err_micro": 0.001042,
+            "mean_dist_err_rel_diag_micro": 0.000439,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.898267,
+                0.887267,
+                0.8156,
+                0.790167,
+                0.788167,
+                0.781817,
+                0.77015,
+                0.75575,
+                0.727,
+                0.701,
+                0.701
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2980,
+            "total_tp": 2419,
+            "total_fp": 561,
+            "total_fn": 1409,
+            "mAP_symmetria": 0.888085,
+            "mAP_standard": 0.775961,
+            "PHC": 0.875,
+            "micro_precision": 0.811745,
+            "micro_recall": 0.631923,
+            "micro_f1": 0.710635,
+            "fp_per_shape": 0.561,
+            "pred_per_shape": 2.98,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.839165,
+            "macro_recall_per_shape": 0.790229,
+            "macro_f1_per_shape": 0.795998,
+            "exact_match_rate": 0.701,
+            "mae_deg_micro": 0.399155,
+            "median_angle_deg_micro": 0.361529,
+            "mae_deg_macro": 0.399692,
+            "mean_dist_err_micro": 0.001042,
+            "mean_dist_err_rel_diag_micro": 0.000439,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.898267,
+                0.887267,
+                0.8156,
+                0.790167,
+                0.788167,
+                0.781817,
+                0.77015,
+                0.75575,
+                0.727,
+                0.701,
+                0.701
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 2,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2391,
+            "total_fp": 550,
+            "total_fn": 1437,
+            "mAP_symmetria": 0.879987,
+            "mAP_standard": 0.770266,
+            "PHC": 0.872,
+            "micro_precision": 0.812989,
+            "micro_recall": 0.624608,
+            "micro_f1": 0.706456,
+            "fp_per_shape": 0.55,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.830571,
+            "macro_recall_per_shape": 0.781759,
+            "macro_f1_per_shape": 0.788145,
+            "exact_match_rate": 0.693,
+            "mae_deg_micro": 0.409712,
+            "median_angle_deg_micro": 0.378922,
+            "mae_deg_macro": 0.412257,
+            "mean_dist_err_micro": 0.001042,
+            "mean_dist_err_rel_diag_micro": 0.000439,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.888983,
+                0.878983,
+                0.81365,
+                0.784717,
+                0.78405,
+                0.77625,
+                0.763767,
+                0.7489,
+                0.7194,
+                0.693,
+                0.693
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2391,
+            "total_fp": 550,
+            "total_fn": 1437,
+            "mAP_symmetria": 0.879987,
+            "mAP_standard": 0.770266,
+            "PHC": 0.872,
+            "micro_precision": 0.812989,
+            "micro_recall": 0.624608,
+            "micro_f1": 0.706456,
+            "fp_per_shape": 0.55,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.830571,
+            "macro_recall_per_shape": 0.781759,
+            "macro_f1_per_shape": 0.788145,
+            "exact_match_rate": 0.693,
+            "mae_deg_micro": 0.409712,
+            "median_angle_deg_micro": 0.378922,
+            "mae_deg_macro": 0.412257,
+            "mean_dist_err_micro": 0.001042,
+            "mean_dist_err_rel_diag_micro": 0.000439,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.888983,
+                0.878983,
+                0.81365,
+                0.784717,
+                0.78405,
+                0.77625,
+                0.763767,
+                0.7489,
+                0.7194,
+                0.693,
+                0.693
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 3,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2945,
+            "total_tp": 2436,
+            "total_fp": 509,
+            "total_fn": 1392,
+            "mAP_symmetria": 0.877415,
+            "mAP_standard": 0.777632,
+            "PHC": 0.86,
+            "micro_precision": 0.827165,
+            "micro_recall": 0.636364,
+            "micro_f1": 0.719327,
+            "fp_per_shape": 0.509,
+            "pred_per_shape": 2.945,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.837181,
+            "macro_recall_per_shape": 0.79185,
+            "macro_f1_per_shape": 0.797809,
+            "exact_match_rate": 0.707,
+            "mae_deg_micro": 0.393116,
+            "median_angle_deg_micro": 0.357748,
+            "mae_deg_macro": 0.390449,
+            "mean_dist_err_micro": 0.001061,
+            "mean_dist_err_rel_diag_micro": 0.000446,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.886867,
+                0.877867,
+                0.81355,
+                0.790833,
+                0.7895,
+                0.786117,
+                0.7712,
+                0.7643,
+                0.7358,
+                0.707,
+                0.707
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2945,
+            "total_tp": 2436,
+            "total_fp": 509,
+            "total_fn": 1392,
+            "mAP_symmetria": 0.877415,
+            "mAP_standard": 0.777632,
+            "PHC": 0.86,
+            "micro_precision": 0.827165,
+            "micro_recall": 0.636364,
+            "micro_f1": 0.719327,
+            "fp_per_shape": 0.509,
+            "pred_per_shape": 2.945,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.837181,
+            "macro_recall_per_shape": 0.79185,
+            "macro_f1_per_shape": 0.797809,
+            "exact_match_rate": 0.707,
+            "mae_deg_micro": 0.393116,
+            "median_angle_deg_micro": 0.357748,
+            "mae_deg_macro": 0.390449,
+            "mean_dist_err_micro": 0.001061,
+            "mean_dist_err_rel_diag_micro": 0.000446,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.886867,
+                0.877867,
+                0.81355,
+                0.790833,
+                0.7895,
+                0.786117,
+                0.7712,
+                0.7643,
+                0.7358,
+                0.707,
+                0.707
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 4,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2955,
+            "total_tp": 2387,
+            "total_fp": 568,
+            "total_fn": 1441,
+            "mAP_symmetria": 0.867649,
+            "mAP_standard": 0.768012,
+            "PHC": 0.851,
+            "micro_precision": 0.807783,
+            "micro_recall": 0.623563,
+            "micro_f1": 0.703818,
+            "fp_per_shape": 0.568,
+            "pred_per_shape": 2.955,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.826432,
+            "macro_recall_per_shape": 0.781951,
+            "macro_f1_per_shape": 0.787456,
+            "exact_match_rate": 0.69,
+            "mae_deg_micro": 0.390798,
+            "median_angle_deg_micro": 0.35368,
+            "mae_deg_macro": 0.390802,
+            "mean_dist_err_micro": 0.001023,
+            "mean_dist_err_rel_diag_micro": 0.000427,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.876083,
+                0.86675,
+                0.810467,
+                0.783183,
+                0.78185,
+                0.777433,
+                0.764267,
+                0.7539,
+                0.7294,
+                0.69,
+                0.69
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2955,
+            "total_tp": 2387,
+            "total_fp": 568,
+            "total_fn": 1441,
+            "mAP_symmetria": 0.867649,
+            "mAP_standard": 0.768012,
+            "PHC": 0.851,
+            "micro_precision": 0.807783,
+            "micro_recall": 0.623563,
+            "micro_f1": 0.703818,
+            "fp_per_shape": 0.568,
+            "pred_per_shape": 2.955,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.826432,
+            "macro_recall_per_shape": 0.781951,
+            "macro_f1_per_shape": 0.787456,
+            "exact_match_rate": 0.69,
+            "mae_deg_micro": 0.390798,
+            "median_angle_deg_micro": 0.35368,
+            "mae_deg_macro": 0.390802,
+            "mean_dist_err_micro": 0.001023,
+            "mean_dist_err_rel_diag_micro": 0.000427,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.876083,
+                0.86675,
+                0.810467,
+                0.783183,
+                0.78185,
+                0.777433,
+                0.764267,
+                0.7539,
+                0.7294,
+                0.69,
+                0.69
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 5,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2956,
+            "total_tp": 2447,
+            "total_fp": 509,
+            "total_fn": 1381,
+            "mAP_symmetria": 0.892348,
+            "mAP_standard": 0.784817,
+            "PHC": 0.885,
+            "micro_precision": 0.827808,
+            "micro_recall": 0.639237,
+            "micro_f1": 0.721403,
+            "fp_per_shape": 0.509,
+            "pred_per_shape": 2.956,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.842562,
+            "macro_recall_per_shape": 0.795111,
+            "macro_f1_per_shape": 0.800684,
+            "exact_match_rate": 0.716,
+            "mae_deg_micro": 0.398719,
+            "median_angle_deg_micro": 0.361112,
+            "mae_deg_macro": 0.393961,
+            "mean_dist_err_micro": 0.00103,
+            "mean_dist_err_rel_diag_micro": 0.000432,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.900593,
+                0.890593,
+                0.820926,
+                0.796795,
+                0.793248,
+                0.790598,
+                0.77655,
+                0.76605,
+                0.7408,
+                0.716,
+                0.716
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2956,
+            "total_tp": 2447,
+            "total_fp": 509,
+            "total_fn": 1381,
+            "mAP_symmetria": 0.892348,
+            "mAP_standard": 0.784817,
+            "PHC": 0.885,
+            "micro_precision": 0.827808,
+            "micro_recall": 0.639237,
+            "micro_f1": 0.721403,
+            "fp_per_shape": 0.509,
+            "pred_per_shape": 2.956,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.842562,
+            "macro_recall_per_shape": 0.795111,
+            "macro_f1_per_shape": 0.800684,
+            "exact_match_rate": 0.716,
+            "mae_deg_micro": 0.398719,
+            "median_angle_deg_micro": 0.361112,
+            "mae_deg_macro": 0.393961,
+            "mean_dist_err_micro": 0.00103,
+            "mean_dist_err_rel_diag_micro": 0.000432,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.900593,
+                0.890593,
+                0.820926,
+                0.796795,
+                0.793248,
+                0.790598,
+                0.77655,
+                0.76605,
+                0.7408,
+                0.716,
+                0.716
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 6,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2423,
+            "total_fp": 518,
+            "total_fn": 1405,
+            "mAP_symmetria": 0.880607,
+            "mAP_standard": 0.779434,
+            "PHC": 0.872,
+            "micro_precision": 0.823869,
+            "micro_recall": 0.632968,
+            "micro_f1": 0.715911,
+            "fp_per_shape": 0.518,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.836024,
+            "macro_recall_per_shape": 0.789495,
+            "macro_f1_per_shape": 0.795406,
+            "exact_match_rate": 0.71,
+            "mae_deg_micro": 0.390396,
+            "median_angle_deg_micro": 0.354727,
+            "mae_deg_macro": 0.388318,
+            "mean_dist_err_micro": 0.001052,
+            "mean_dist_err_rel_diag_micro": 0.000443,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.889,
+                0.882,
+                0.818167,
+                0.794583,
+                0.790417,
+                0.786383,
+                0.7729,
+                0.75875,
+                0.736,
+                0.71,
+                0.71
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2423,
+            "total_fp": 518,
+            "total_fn": 1405,
+            "mAP_symmetria": 0.880607,
+            "mAP_standard": 0.779434,
+            "PHC": 0.872,
+            "micro_precision": 0.823869,
+            "micro_recall": 0.632968,
+            "micro_f1": 0.715911,
+            "fp_per_shape": 0.518,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.836024,
+            "macro_recall_per_shape": 0.789495,
+            "macro_f1_per_shape": 0.795406,
+            "exact_match_rate": 0.71,
+            "mae_deg_micro": 0.390396,
+            "median_angle_deg_micro": 0.354727,
+            "mae_deg_macro": 0.388318,
+            "mean_dist_err_micro": 0.001052,
+            "mean_dist_err_rel_diag_micro": 0.000443,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.889,
+                0.882,
+                0.818167,
+                0.794583,
+                0.790417,
+                0.786383,
+                0.7729,
+                0.75875,
+                0.736,
+                0.71,
+                0.71
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 7,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2977,
+            "total_tp": 2433,
+            "total_fp": 544,
+            "total_fn": 1395,
+            "mAP_symmetria": 0.883697,
+            "mAP_standard": 0.781427,
+            "PHC": 0.872,
+            "micro_precision": 0.817266,
+            "micro_recall": 0.63558,
+            "micro_f1": 0.715062,
+            "fp_per_shape": 0.544,
+            "pred_per_shape": 2.977,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.833495,
+            "macro_recall_per_shape": 0.792379,
+            "macro_f1_per_shape": 0.798218,
+            "exact_match_rate": 0.707,
+            "mae_deg_micro": 0.398173,
+            "median_angle_deg_micro": 0.365542,
+            "mae_deg_macro": 0.396083,
+            "mean_dist_err_micro": 0.00103,
+            "mean_dist_err_rel_diag_micro": 0.000431,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.892042,
+                0.881542,
+                0.816917,
+                0.794733,
+                0.792233,
+                0.79005,
+                0.776217,
+                0.7681,
+                0.7326,
+                0.707,
+                0.707
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2977,
+            "total_tp": 2433,
+            "total_fp": 544,
+            "total_fn": 1395,
+            "mAP_symmetria": 0.883697,
+            "mAP_standard": 0.781427,
+            "PHC": 0.872,
+            "micro_precision": 0.817266,
+            "micro_recall": 0.63558,
+            "micro_f1": 0.715062,
+            "fp_per_shape": 0.544,
+            "pred_per_shape": 2.977,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.833495,
+            "macro_recall_per_shape": 0.792379,
+            "macro_f1_per_shape": 0.798218,
+            "exact_match_rate": 0.707,
+            "mae_deg_micro": 0.398173,
+            "median_angle_deg_micro": 0.365542,
+            "mae_deg_macro": 0.396083,
+            "mean_dist_err_micro": 0.00103,
+            "mean_dist_err_rel_diag_micro": 0.000431,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.892042,
+                0.881542,
+                0.816917,
+                0.794733,
+                0.792233,
+                0.79005,
+                0.776217,
+                0.7681,
+                0.7326,
+                0.707,
+                0.707
+              ]
+            }
+          }
+        }
+      ],
+      "filtered_across_rotations": {
+        "mAP_standard": {
+          "mean": 0.77626975,
+          "std": 0.005722796263316422,
+          "min": 0.768012,
+          "max": 0.784817
+        },
+        "mAP_symmetria": {
+          "mean": 0.8816355,
+          "std": 0.007373416692028591,
+          "min": 0.867649,
+          "max": 0.892348
+        },
+        "micro_f1": {
+          "mean": 0.712536375,
+          "std": 0.006354827679747562,
+          "min": 0.703818,
+          "max": 0.721403
+        },
+        "micro_precision": {
+          "mean": 0.817067,
+          "std": 0.008268911225617471,
+          "min": 0.807783,
+          "max": 0.827808
+        },
+        "micro_recall": {
+          "mean": 0.631726875,
+          "std": 0.005558790424376781,
+          "min": 0.623563,
+          "max": 0.639237
+        },
+        "exact_match_rate": {
+          "mean": 0.702,
+          "std": 0.009531901324349881,
+          "min": 0.69,
+          "max": 0.716
+        },
+        "fp_per_shape": {
+          "mean": 0.5415000000000001,
+          "std": 0.026235199909391077,
+          "min": 0.509,
+          "max": 0.573
+        },
+        "mae_deg_micro": {
+          "mean": 0.39725775,
+          "std": 0.006189709241959595,
+          "min": 0.390396,
+          "max": 0.409712
+        }
+      },
+      "r0_vs_non_identity_mean_delta": {
+        "mAP_standard": 0.004183714285714291,
+        "mAP_symmetria": -0.0018977142857141693,
+        "micro_f1": 0.0055512857142856475,
+        "micro_precision": 0.010463999999999918,
+        "micro_recall": 0.002462714285714318,
+        "exact_match_rate": 0.011428571428571455,
+        "fp_per_shape": -0.03599999999999992,
+        "mae_deg_micro": -0.0008402857142856823
+      },
+      "per_shape_ap_std_mean": 0.07818180759834431,
+      "per_shape_ap_std_median": 0.0
+    },
+    "at_3deg": {
+      "angle_threshold_deg": 3.0,
+      "per_rotation": [
+        {
+          "rotation_idx": 0,
+          "is_identity": true,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2983,
+            "total_tp": 2629,
+            "total_fp": 354,
+            "total_fn": 1199,
+            "mAP_symmetria": 0.920394,
+            "mAP_standard": 0.829248,
+            "PHC": 0.915,
+            "micro_precision": 0.881328,
+            "micro_recall": 0.686782,
+            "micro_f1": 0.771986,
+            "fp_per_shape": 0.354,
+            "pred_per_shape": 2.983,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.89221,
+            "macro_recall_per_shape": 0.836319,
+            "macro_f1_per_shape": 0.842525,
+            "exact_match_rate": 0.798,
+            "mae_deg_micro": 0.49367,
+            "median_angle_deg_micro": 0.401211,
+            "mae_deg_macro": 0.494255,
+            "mean_dist_err_micro": 0.001071,
+            "mean_dist_err_rel_diag_micro": 0.000452,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.924805,
+                0.911805,
+                0.848721,
+                0.826011,
+                0.818913,
+                0.818513,
+                0.811078,
+                0.809506,
+                0.804244,
+                0.798,
+                0.798
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2983,
+            "total_tp": 2629,
+            "total_fp": 354,
+            "total_fn": 1199,
+            "mAP_symmetria": 0.920394,
+            "mAP_standard": 0.829248,
+            "PHC": 0.915,
+            "micro_precision": 0.881328,
+            "micro_recall": 0.686782,
+            "micro_f1": 0.771986,
+            "fp_per_shape": 0.354,
+            "pred_per_shape": 2.983,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.89221,
+            "macro_recall_per_shape": 0.836319,
+            "macro_f1_per_shape": 0.842525,
+            "exact_match_rate": 0.798,
+            "mae_deg_micro": 0.49367,
+            "median_angle_deg_micro": 0.401211,
+            "mae_deg_macro": 0.494255,
+            "mean_dist_err_micro": 0.001071,
+            "mean_dist_err_rel_diag_micro": 0.000452,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.924805,
+                0.911805,
+                0.848721,
+                0.826011,
+                0.818913,
+                0.818513,
+                0.811078,
+                0.809506,
+                0.804244,
+                0.798,
+                0.798
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 1,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2980,
+            "total_tp": 2623,
+            "total_fp": 357,
+            "total_fn": 1205,
+            "mAP_symmetria": 0.92773,
+            "mAP_standard": 0.829905,
+            "PHC": 0.925,
+            "micro_precision": 0.880201,
+            "micro_recall": 0.685214,
+            "micro_f1": 0.770564,
+            "fp_per_shape": 0.357,
+            "pred_per_shape": 2.98,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.890422,
+            "macro_recall_per_shape": 0.834538,
+            "macro_f1_per_shape": 0.841137,
+            "exact_match_rate": 0.8,
+            "mae_deg_micro": 0.485593,
+            "median_angle_deg_micro": 0.384247,
+            "mae_deg_macro": 0.485926,
+            "mean_dist_err_micro": 0.001062,
+            "mean_dist_err_rel_diag_micro": 0.000449,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.931293,
+                0.920293,
+                0.84671,
+                0.823467,
+                0.817175,
+                0.814425,
+                0.8095,
+                0.809,
+                0.806,
+                0.801,
+                0.801
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2980,
+            "total_tp": 2623,
+            "total_fp": 357,
+            "total_fn": 1205,
+            "mAP_symmetria": 0.92773,
+            "mAP_standard": 0.829905,
+            "PHC": 0.925,
+            "micro_precision": 0.880201,
+            "micro_recall": 0.685214,
+            "micro_f1": 0.770564,
+            "fp_per_shape": 0.357,
+            "pred_per_shape": 2.98,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.890422,
+            "macro_recall_per_shape": 0.834538,
+            "macro_f1_per_shape": 0.841137,
+            "exact_match_rate": 0.8,
+            "mae_deg_micro": 0.485593,
+            "median_angle_deg_micro": 0.384247,
+            "mae_deg_macro": 0.485926,
+            "mean_dist_err_micro": 0.001062,
+            "mean_dist_err_rel_diag_micro": 0.000449,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.931293,
+                0.920293,
+                0.84671,
+                0.823467,
+                0.817175,
+                0.814425,
+                0.8095,
+                0.809,
+                0.806,
+                0.801,
+                0.801
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 2,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2596,
+            "total_fp": 345,
+            "total_fn": 1232,
+            "mAP_symmetria": 0.9191,
+            "mAP_standard": 0.825877,
+            "PHC": 0.916,
+            "micro_precision": 0.882693,
+            "micro_recall": 0.678161,
+            "micro_f1": 0.767026,
+            "fp_per_shape": 0.345,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.885064,
+            "macro_recall_per_shape": 0.829535,
+            "macro_f1_per_shape": 0.837057,
+            "exact_match_rate": 0.794,
+            "mae_deg_micro": 0.49573,
+            "median_angle_deg_micro": 0.405936,
+            "mae_deg_macro": 0.496707,
+            "mean_dist_err_micro": 0.001076,
+            "mean_dist_err_rel_diag_micro": 0.000455,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.922533,
+                0.912533,
+                0.8432,
+                0.819552,
+                0.813886,
+                0.812386,
+                0.8098,
+                0.8073,
+                0.8026,
+                0.7948,
+                0.7948
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2596,
+            "total_fp": 345,
+            "total_fn": 1232,
+            "mAP_symmetria": 0.9191,
+            "mAP_standard": 0.825877,
+            "PHC": 0.916,
+            "micro_precision": 0.882693,
+            "micro_recall": 0.678161,
+            "micro_f1": 0.767026,
+            "fp_per_shape": 0.345,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.885064,
+            "macro_recall_per_shape": 0.829535,
+            "macro_f1_per_shape": 0.837057,
+            "exact_match_rate": 0.794,
+            "mae_deg_micro": 0.49573,
+            "median_angle_deg_micro": 0.405936,
+            "mae_deg_macro": 0.496707,
+            "mean_dist_err_micro": 0.001076,
+            "mean_dist_err_rel_diag_micro": 0.000455,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.922533,
+                0.912533,
+                0.8432,
+                0.819552,
+                0.813886,
+                0.812386,
+                0.8098,
+                0.8073,
+                0.8026,
+                0.7948,
+                0.7948
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 3,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2945,
+            "total_tp": 2627,
+            "total_fp": 318,
+            "total_fn": 1201,
+            "mAP_symmetria": 0.922319,
+            "mAP_standard": 0.83134,
+            "PHC": 0.916,
+            "micro_precision": 0.89202,
+            "micro_recall": 0.686259,
+            "micro_f1": 0.775727,
+            "fp_per_shape": 0.318,
+            "pred_per_shape": 2.945,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.887864,
+            "macro_recall_per_shape": 0.835971,
+            "macro_f1_per_shape": 0.842961,
+            "exact_match_rate": 0.807,
+            "mae_deg_micro": 0.480673,
+            "median_angle_deg_micro": 0.379836,
+            "mae_deg_macro": 0.4949,
+            "mean_dist_err_micro": 0.001085,
+            "mean_dist_err_rel_diag_micro": 0.00046,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.925567,
+                0.916567,
+                0.845783,
+                0.824,
+                0.8196,
+                0.818767,
+                0.81,
+                0.809,
+                0.809,
+                0.807,
+                0.807
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2945,
+            "total_tp": 2627,
+            "total_fp": 318,
+            "total_fn": 1201,
+            "mAP_symmetria": 0.922319,
+            "mAP_standard": 0.83134,
+            "PHC": 0.916,
+            "micro_precision": 0.89202,
+            "micro_recall": 0.686259,
+            "micro_f1": 0.775727,
+            "fp_per_shape": 0.318,
+            "pred_per_shape": 2.945,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.887864,
+            "macro_recall_per_shape": 0.835971,
+            "macro_f1_per_shape": 0.842961,
+            "exact_match_rate": 0.807,
+            "mae_deg_micro": 0.480673,
+            "median_angle_deg_micro": 0.379836,
+            "mae_deg_macro": 0.4949,
+            "mean_dist_err_micro": 0.001085,
+            "mean_dist_err_rel_diag_micro": 0.00046,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.925567,
+                0.916567,
+                0.845783,
+                0.824,
+                0.8196,
+                0.818767,
+                0.81,
+                0.809,
+                0.809,
+                0.807,
+                0.807
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 4,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2955,
+            "total_tp": 2613,
+            "total_fp": 342,
+            "total_fn": 1215,
+            "mAP_symmetria": 0.920779,
+            "mAP_standard": 0.827251,
+            "PHC": 0.914,
+            "micro_precision": 0.884264,
+            "micro_recall": 0.682602,
+            "micro_f1": 0.770456,
+            "fp_per_shape": 0.342,
+            "pred_per_shape": 2.955,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.888757,
+            "macro_recall_per_shape": 0.832865,
+            "macro_f1_per_shape": 0.839594,
+            "exact_match_rate": 0.799,
+            "mae_deg_micro": 0.484231,
+            "median_angle_deg_micro": 0.383835,
+            "mae_deg_macro": 0.492423,
+            "mean_dist_err_micro": 0.001071,
+            "mean_dist_err_rel_diag_micro": 0.000452,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.923655,
+                0.913655,
+                0.840755,
+                0.820117,
+                0.816117,
+                0.813745,
+                0.809179,
+                0.807979,
+                0.8048,
+                0.799,
+                0.799
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2955,
+            "total_tp": 2613,
+            "total_fp": 342,
+            "total_fn": 1215,
+            "mAP_symmetria": 0.920779,
+            "mAP_standard": 0.827251,
+            "PHC": 0.914,
+            "micro_precision": 0.884264,
+            "micro_recall": 0.682602,
+            "micro_f1": 0.770456,
+            "fp_per_shape": 0.342,
+            "pred_per_shape": 2.955,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.888757,
+            "macro_recall_per_shape": 0.832865,
+            "macro_f1_per_shape": 0.839594,
+            "exact_match_rate": 0.799,
+            "mae_deg_micro": 0.484231,
+            "median_angle_deg_micro": 0.383835,
+            "mae_deg_macro": 0.492423,
+            "mean_dist_err_micro": 0.001071,
+            "mean_dist_err_rel_diag_micro": 0.000452,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.923655,
+                0.913655,
+                0.840755,
+                0.820117,
+                0.816117,
+                0.813745,
+                0.809179,
+                0.807979,
+                0.8048,
+                0.799,
+                0.799
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 5,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2956,
+            "total_tp": 2635,
+            "total_fp": 321,
+            "total_fn": 1193,
+            "mAP_symmetria": 0.925634,
+            "mAP_standard": 0.831767,
+            "PHC": 0.923,
+            "micro_precision": 0.891407,
+            "micro_recall": 0.688349,
+            "micro_f1": 0.776828,
+            "fp_per_shape": 0.321,
+            "pred_per_shape": 2.956,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.893192,
+            "macro_recall_per_shape": 0.836962,
+            "macro_f1_per_shape": 0.84384,
+            "exact_match_rate": 0.805,
+            "mae_deg_micro": 0.479381,
+            "median_angle_deg_micro": 0.384836,
+            "mae_deg_macro": 0.484808,
+            "mean_dist_err_micro": 0.001058,
+            "mean_dist_err_rel_diag_micro": 0.000445,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.929536,
+                0.919536,
+                0.850036,
+                0.823938,
+                0.820152,
+                0.817486,
+                0.810921,
+                0.80975,
+                0.808,
+                0.805,
+                0.805
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2956,
+            "total_tp": 2635,
+            "total_fp": 321,
+            "total_fn": 1193,
+            "mAP_symmetria": 0.925634,
+            "mAP_standard": 0.831767,
+            "PHC": 0.923,
+            "micro_precision": 0.891407,
+            "micro_recall": 0.688349,
+            "micro_f1": 0.776828,
+            "fp_per_shape": 0.321,
+            "pred_per_shape": 2.956,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.893192,
+            "macro_recall_per_shape": 0.836962,
+            "macro_f1_per_shape": 0.84384,
+            "exact_match_rate": 0.805,
+            "mae_deg_micro": 0.479381,
+            "median_angle_deg_micro": 0.384836,
+            "mae_deg_macro": 0.484808,
+            "mean_dist_err_micro": 0.001058,
+            "mean_dist_err_rel_diag_micro": 0.000445,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.929536,
+                0.919536,
+                0.850036,
+                0.823938,
+                0.820152,
+                0.817486,
+                0.810921,
+                0.80975,
+                0.808,
+                0.805,
+                0.805
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 6,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2597,
+            "total_fp": 344,
+            "total_fn": 1231,
+            "mAP_symmetria": 0.914289,
+            "mAP_standard": 0.826953,
+            "PHC": 0.909,
+            "micro_precision": 0.883033,
+            "micro_recall": 0.678422,
+            "micro_f1": 0.767322,
+            "fp_per_shape": 0.344,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.884244,
+            "macro_recall_per_shape": 0.830441,
+            "macro_f1_per_shape": 0.837401,
+            "exact_match_rate": 0.801,
+            "mae_deg_micro": 0.463602,
+            "median_angle_deg_micro": 0.374644,
+            "mae_deg_macro": 0.467513,
+            "mean_dist_err_micro": 0.001068,
+            "mean_dist_err_rel_diag_micro": 0.000451,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.91695,
+                0.90795,
+                0.837917,
+                0.8199,
+                0.815817,
+                0.813317,
+                0.81075,
+                0.80975,
+                0.809,
+                0.802,
+                0.802
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2941,
+            "total_tp": 2597,
+            "total_fp": 344,
+            "total_fn": 1231,
+            "mAP_symmetria": 0.914289,
+            "mAP_standard": 0.826953,
+            "PHC": 0.909,
+            "micro_precision": 0.883033,
+            "micro_recall": 0.678422,
+            "micro_f1": 0.767322,
+            "fp_per_shape": 0.344,
+            "pred_per_shape": 2.941,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.884244,
+            "macro_recall_per_shape": 0.830441,
+            "macro_f1_per_shape": 0.837401,
+            "exact_match_rate": 0.801,
+            "mae_deg_micro": 0.463602,
+            "median_angle_deg_micro": 0.374644,
+            "mae_deg_macro": 0.467513,
+            "mean_dist_err_micro": 0.001068,
+            "mean_dist_err_rel_diag_micro": 0.000451,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.91695,
+                0.90795,
+                0.837917,
+                0.8199,
+                0.815817,
+                0.813317,
+                0.81075,
+                0.80975,
+                0.809,
+                0.802,
+                0.802
+              ]
+            }
+          }
+        },
+        {
+          "rotation_idx": 7,
+          "is_identity": false,
+          "filtered": {
+            "excluded_categories_requested": [
+              "cylinder",
+              "revolution"
+            ],
+            "excluded_categories_present": [],
+            "included_categories": [
+              "astroid",
+              "citrus",
+              "egg_keplero",
+              "geometric_petal",
+              "lemniscate",
+              "m_convexities",
+              "mouth_curve",
+              "square"
+            ],
+            "excluded_count": 0,
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2977,
+            "total_tp": 2626,
+            "total_fp": 351,
+            "total_fn": 1202,
+            "mAP_symmetria": 0.927318,
+            "mAP_standard": 0.830596,
+            "PHC": 0.92,
+            "micro_precision": 0.882096,
+            "micro_recall": 0.685998,
+            "micro_f1": 0.771785,
+            "fp_per_shape": 0.351,
+            "pred_per_shape": 2.977,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.886608,
+            "macro_recall_per_shape": 0.835615,
+            "macro_f1_per_shape": 0.842404,
+            "exact_match_rate": 0.802,
+            "mae_deg_micro": 0.479521,
+            "median_angle_deg_micro": 0.383392,
+            "mae_deg_macro": 0.489126,
+            "mean_dist_err_micro": 0.001065,
+            "mean_dist_err_rel_diag_micro": 0.000449,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.930725,
+                0.921725,
+                0.848433,
+                0.824589,
+                0.816639,
+                0.814217,
+                0.8103,
+                0.8103,
+                0.8078,
+                0.802,
+                0.802
+              ]
+            }
+          },
+          "all": {
+            "count": 1000,
+            "total_gt_planes": 3828,
+            "total_pred_planes": 2977,
+            "total_tp": 2626,
+            "total_fp": 351,
+            "total_fn": 1202,
+            "mAP_symmetria": 0.927318,
+            "mAP_standard": 0.830596,
+            "PHC": 0.92,
+            "micro_precision": 0.882096,
+            "micro_recall": 0.685998,
+            "micro_f1": 0.771785,
+            "fp_per_shape": 0.351,
+            "pred_per_shape": 2.977,
+            "gt_per_shape": 3.828,
+            "macro_precision_per_shape": 0.886608,
+            "macro_recall_per_shape": 0.835615,
+            "macro_f1_per_shape": 0.842404,
+            "exact_match_rate": 0.802,
+            "mae_deg_micro": 0.479521,
+            "median_angle_deg_micro": 0.383392,
+            "mae_deg_macro": 0.489126,
+            "mean_dist_err_micro": 0.001065,
+            "mean_dist_err_rel_diag_micro": 0.000449,
+            "pr_curve_11pt": {
+              "recall": [
+                0.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+                1.0
+              ],
+              "precision": [
+                0.930725,
+                0.921725,
+                0.848433,
+                0.824589,
+                0.816639,
+                0.814217,
+                0.8103,
+                0.8103,
+                0.8078,
+                0.802,
+                0.802
+              ]
+            }
+          }
+        }
+      ],
+      "filtered_across_rotations": {
+        "mAP_standard": {
+          "mean": 0.829117125,
+          "std": 0.0021860671429696416,
+          "min": 0.825877,
+          "max": 0.831767
+        },
+        "mAP_symmetria": {
+          "mean": 0.922195375,
+          "std": 0.00456783737318406,
+          "min": 0.914289,
+          "max": 0.92773
+        },
+        "micro_f1": {
+          "mean": 0.77146175,
+          "std": 0.0035050824628571355,
+          "min": 0.767026,
+          "max": 0.776828
+        },
+        "micro_precision": {
+          "mean": 0.88463025,
+          "std": 0.004534259484351175,
+          "min": 0.880201,
+          "max": 0.89202
+        },
+        "micro_recall": {
+          "mean": 0.683973375,
+          "std": 0.003861512358704622,
+          "min": 0.678161,
+          "max": 0.688349
+        },
+        "exact_match_rate": {
+          "mean": 0.8007500000000001,
+          "std": 0.004062019202317984,
+          "min": 0.794,
+          "max": 0.807
+        },
+        "fp_per_shape": {
+          "mean": 0.3415,
+          "std": 0.01453075555994446,
+          "min": 0.318,
+          "max": 0.357
+        },
+        "mae_deg_micro": {
+          "mean": 0.48280012499999997,
+          "std": 0.009933486978577632,
+          "min": 0.463602,
+          "max": 0.49573
+        }
+      },
+      "r0_vs_non_identity_mean_delta": {
+        "mAP_standard": -0.0001495714285714156,
+        "mAP_symmetria": 0.002058714285714136,
+        "micro_f1": -0.0005991428571427981,
+        "micro_precision": 0.003773999999999944,
+        "micro_recall": -0.003209857142857153,
+        "exact_match_rate": 0.003142857142857225,
+        "fp_per_shape": -0.014285714285714235,
+        "mae_deg_micro": -0.012422714285714287
+      },
+      "per_shape_ap_std_mean": 0.02008122497029749,
+      "per_shape_ap_std_median": 0.0
+    }
+  },
+  "by_order_m": {
+    "1": {
+      "n_shapes": 59,
+      "count_stability": {
+        "mean_k_pred": 1.0,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 413,
+          "num_matched_plane_pairs": 413,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.5011999609869261,
+          "mean_deg": 0.5335667903227198,
+          "p25_deg": 0.33054118616038797,
+          "p75_deg": 0.7180062841481091,
+          "p90_deg": 0.8818680471872089,
+          "pct_lt_1deg": 94.91525423728814,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.5018351715471798,
+          "shape_median_deg_mean": 0.5175871979329647,
+          "num_shapes_with_matched_pairs": 59,
+          "median_dist_rel": 0.0001379535045218103,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9491525423728814,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9491525423728814,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 1652,
+          "num_matched_plane_pairs": 1652,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.48382643010689763,
+          "mean_deg": 0.5245500072198103,
+          "p25_deg": 0.314651438450795,
+          "p75_deg": 0.7014213502418774,
+          "p90_deg": 0.8969903099802311,
+          "pct_lt_1deg": 94.24939467312349,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.49538676946477334,
+          "shape_median_deg_mean": 0.5063311262735763,
+          "num_shapes_with_matched_pairs": 59,
+          "median_dist_rel": 0.00015142920886754055,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9424939467312349,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9424939467312349,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9766949152542374,
+            "std": 0.02207576577337829,
+            "min": 0.9491525423728814,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 0.9766949152542374,
+            "std": 0.02207576577337829,
+            "min": 0.9491525423728814,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.023305084745762712,
+            "std": 0.022075765773378293,
+            "min": 0.0,
+            "max": 0.05084745762711865
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "m_gt": 1
+    },
+    "2": {
+      "n_shapes": 269,
+      "count_stability": {
+        "mean_k_pred": 2.0,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 1883,
+          "num_matched_plane_pairs": 3766,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.38421089529863106,
+          "mean_deg": 0.4240286115491785,
+          "p25_deg": 0.2440512862888271,
+          "p75_deg": 0.561352522468633,
+          "p90_deg": 0.7497850733385194,
+          "pct_lt_1deg": 97.39776951672863,
+          "pct_lt_2deg": 99.92033988316517,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.3892541564518739,
+          "shape_median_deg_mean": 0.4100841168136744,
+          "num_shapes_with_matched_pairs": 269,
+          "median_dist_rel": 0.00018079776024660591,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9739776951672863,
+          "micro_set_f1_ang_2deg": 0.9992033988316517,
+          "micro_set_f1_geom_1deg": 0.9739776951672863,
+          "micro_set_f1_geom_2deg": 0.9992033988316517
+        },
+        "all_pairs": {
+          "num_pairs": 7532,
+          "num_matched_plane_pairs": 15064,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.3900338184558257,
+          "mean_deg": 0.4310564695881363,
+          "p25_deg": 0.24998930963813715,
+          "p75_deg": 0.5683607494929764,
+          "p90_deg": 0.7546115054877575,
+          "pct_lt_1deg": 97.45087626128517,
+          "pct_lt_2deg": 99.88050982474775,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.3941616606220388,
+          "shape_median_deg_mean": 0.40764288432719015,
+          "num_shapes_with_matched_pairs": 269,
+          "median_dist_rel": 0.00018300417144075104,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9745087626128518,
+          "micro_set_f1_ang_2deg": 0.9988050982474774,
+          "micro_set_f1_geom_1deg": 0.9745087626128518,
+          "micro_set_f1_geom_2deg": 0.9988050982474774
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9902416356877324,
+            "std": 0.003369245231133693,
+            "min": 0.9869888475836431,
+            "max": 0.9953531598513011
+          },
+          "exact_match_rate": {
+            "mean": 0.9842007434944238,
+            "std": 0.005531775532660522,
+            "min": 0.9776951672862454,
+            "max": 0.9925650557620818
+          },
+          "fp_per_shape": {
+            "mean": 0.016263940520446097,
+            "std": 0.005233776777596129,
+            "min": 0.007434944237918215,
+            "max": 0.022304832713754646
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "m_gt": 2
+    },
+    "3": {
+      "n_shapes": 212,
+      "count_stability": {
+        "mean_k_pred": 3.084316037735849,
+        "mean_within_shape_std_k": 0.10754738893951415,
+        "exact_k_constant_rate": 0.9433962264150944,
+        "k_match_identity_rate": 0.9494609164420486,
+        "mean_abs_k_diff_vs_identity": 0.13679245283018868,
+        "k_match_gt_rate": 0.9510613207547169,
+        "k_match_gt_all_rot_rate": 0.9433962264150944
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 1484,
+          "num_matched_plane_pairs": 4479,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9494609164420486,
+          "mean_abs_count_diff": 0.13679245283018868,
+          "median_deg": 0.3274050200935343,
+          "mean_deg": 1.0051825701199761,
+          "p25_deg": 0.20563069160817768,
+          "p75_deg": 0.4826078296549472,
+          "p90_deg": 0.7156417551403238,
+          "pct_lt_1deg": 93.52534047778522,
+          "pct_lt_2deg": 94.37374413931681,
+          "pct_lt_5deg": 95.49006474659522,
+          "shape_median_deg_median": 0.32076611264061394,
+          "shape_median_deg_mean": 0.833642411783011,
+          "num_shapes_with_matched_pairs": 212,
+          "median_dist_rel": 0.0001613393383351789,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9145289815522323,
+          "micro_set_f1_ang_2deg": 0.9228250191027181,
+          "micro_set_f1_geom_1deg": 0.9145289815522323,
+          "micro_set_f1_geom_2deg": 0.9228250191027181
+        },
+        "all_pairs": {
+          "num_pairs": 5936,
+          "num_matched_plane_pairs": 17938,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9506401617250674,
+          "mean_abs_count_diff": 0.12483153638814017,
+          "median_deg": 0.3265143921443828,
+          "mean_deg": 1.039293778826153,
+          "p25_deg": 0.20594579717572797,
+          "p75_deg": 0.4829331546893462,
+          "p90_deg": 0.715003043982627,
+          "pct_lt_1deg": 93.265692942357,
+          "pct_lt_2deg": 94.40294347195896,
+          "pct_lt_5deg": 95.4788716690824,
+          "shape_median_deg_median": 0.3110903500843482,
+          "shape_median_deg_mean": 0.8331630014618948,
+          "num_shapes_with_matched_pairs": 212,
+          "median_dist_rel": 0.00016775979582737938,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9137832154463774,
+          "micro_set_f1_ang_2deg": 0.924925581014283,
+          "micro_set_f1_geom_1deg": 0.9137832154463774,
+          "micro_set_f1_geom_2deg": 0.924925581014283
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9363553833483078,
+            "std": 0.003721792556589527,
+            "min": 0.9300314465408805,
+            "max": 0.9404761904761905
+          },
+          "exact_match_rate": {
+            "mean": 0.9298349056603774,
+            "std": 0.00639718246160631,
+            "min": 0.9198113207547169,
+            "max": 0.9386792452830188
+          },
+          "fp_per_shape": {
+            "mean": 0.2665094339622641,
+            "std": 0.01209188574455954,
+            "min": 0.24056603773584906,
+            "max": 0.2783018867924528
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.947458071278826,
+            "std": 0.0012045900878519165,
+            "min": 0.9458857442348008,
+            "max": 0.94916142557652
+          },
+          "exact_match_rate": {
+            "mean": 0.9433962264150944,
+            "std": 0.0,
+            "min": 0.9433962264150944,
+            "max": 0.9433962264150944
+          },
+          "fp_per_shape": {
+            "mean": 0.22995283018867924,
+            "std": 0.011758711837341741,
+            "min": 0.21226415094339623,
+            "max": 0.25
+          }
+        }
+      },
+      "m_gt": 3
+    },
+    "4": {
+      "n_shapes": 156,
+      "count_stability": {
+        "mean_k_pred": 4.209134615384615,
+        "mean_within_shape_std_k": 0.17190927224228977,
+        "exact_k_constant_rate": 0.8397435897435898,
+        "k_match_identity_rate": 0.8882783882783882,
+        "mean_abs_k_diff_vs_identity": 0.24084249084249085,
+        "k_match_gt_rate": 0.9030448717948718,
+        "k_match_gt_all_rot_rate": 0.8397435897435898
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 1092,
+          "num_matched_plane_pairs": 4487,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.8882783882783882,
+          "mean_abs_count_diff": 0.24084249084249085,
+          "median_deg": 0.7326921200347049,
+          "mean_deg": 1.7805087330935327,
+          "p25_deg": 0.44825589006526373,
+          "p75_deg": 1.1966475588968222,
+          "p90_deg": 2.59118312828226,
+          "pct_lt_1deg": 66.50323155783374,
+          "pct_lt_2deg": 87.83151326053043,
+          "pct_lt_5deg": 93.04657900601738,
+          "shape_median_deg_median": 0.69085384524634,
+          "shape_median_deg_mean": 1.246380142434101,
+          "num_shapes_with_matched_pairs": 156,
+          "median_dist_rel": 0.00015311235476073585,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6460972177113782,
+          "micro_set_f1_ang_2deg": 0.8533073508714951,
+          "micro_set_f1_geom_1deg": 0.6460972177113782,
+          "micro_set_f1_geom_2deg": 0.8533073508714951
+        },
+        "all_pairs": {
+          "num_pairs": 4368,
+          "num_matched_plane_pairs": 17989,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9052197802197802,
+          "mean_abs_count_diff": 0.18154761904761904,
+          "median_deg": 0.7343967349472106,
+          "mean_deg": 1.878077977288966,
+          "p25_deg": 0.44427590538743555,
+          "p75_deg": 1.2111582230064626,
+          "p90_deg": 2.6989207572842417,
+          "pct_lt_1deg": 66.5517816443382,
+          "pct_lt_2deg": 87.37005948079381,
+          "pct_lt_5deg": 92.45650119517484,
+          "shape_median_deg_median": 0.6904010586470943,
+          "shape_median_deg_mean": 1.279125360021877,
+          "num_shapes_with_matched_pairs": 156,
+          "median_dist_rel": 0.00015517824947116406,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6511653204971309,
+          "micro_set_f1_ang_2deg": 0.8548584482336624,
+          "micro_set_f1_geom_1deg": 0.6511653204971309,
+          "micro_set_f1_geom_2deg": 0.8548584482336624
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.7704250610500609,
+            "std": 0.02072650234945659,
+            "min": 0.7494009462759462,
+            "max": 0.8092681623931625
+          },
+          "exact_match_rate": {
+            "mean": 0.5801282051282052,
+            "std": 0.03722051544487469,
+            "min": 0.532051282051282,
+            "max": 0.6474358974358975
+          },
+          "fp_per_shape": {
+            "mean": 0.9799679487179487,
+            "std": 0.10236000182083957,
+            "min": 0.8461538461538461,
+            "max": 1.1153846153846154
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.9276854077635328,
+            "std": 0.004920951493946557,
+            "min": 0.9210241147741147,
+            "max": 0.9342681623931625
+          },
+          "exact_match_rate": {
+            "mean": 0.8846153846153846,
+            "std": 0.01327049152581451,
+            "min": 0.8653846153846154,
+            "max": 0.9038461538461539
+          },
+          "fp_per_shape": {
+            "mean": 0.46955128205128205,
+            "std": 0.05771773961229641,
+            "min": 0.3717948717948718,
+            "max": 0.5576923076923077
+          }
+        }
+      },
+      "m_gt": 4
+    },
+    "5": {
+      "n_shapes": 153,
+      "count_stability": {
+        "mean_k_pred": 5.01062091503268,
+        "mean_within_shape_std_k": 0.1947140967698568,
+        "exact_k_constant_rate": 0.7058823529411765,
+        "k_match_identity_rate": 0.8702147525676938,
+        "mean_abs_k_diff_vs_identity": 0.19327731092436976,
+        "k_match_gt_rate": 0.9101307189542484,
+        "k_match_gt_all_rot_rate": 0.7058823529411765
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 1071,
+          "num_matched_plane_pairs": 5273,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.8702147525676938,
+          "mean_abs_count_diff": 0.19327731092436976,
+          "median_deg": 0.6785565092863208,
+          "mean_deg": 1.5065050288164605,
+          "p25_deg": 0.4121997992888821,
+          "p75_deg": 1.059848861255131,
+          "p90_deg": 1.8162280213749016,
+          "pct_lt_1deg": 72.33074151337,
+          "pct_lt_2deg": 90.97288071306656,
+          "pct_lt_5deg": 94.46235539541058,
+          "shape_median_deg_median": 0.6434312279092504,
+          "shape_median_deg_mean": 1.2672577592594183,
+          "num_shapes_with_matched_pairs": 153,
+          "median_dist_rel": 0.00014683572440515508,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.7093834278805915,
+          "micro_set_f1_ang_2deg": 0.8922161257323538,
+          "micro_set_f1_geom_1deg": 0.7093834278805915,
+          "micro_set_f1_geom_2deg": 0.8922161257323538
+        },
+        "all_pairs": {
+          "num_pairs": 4284,
+          "num_matched_plane_pairs": 21049,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.873015873015873,
+          "mean_abs_count_diff": 0.19444444444444445,
+          "median_deg": 0.6703825761843657,
+          "mean_deg": 1.5107876777969023,
+          "p25_deg": 0.4099791188760819,
+          "p75_deg": 1.0474092081223287,
+          "p90_deg": 1.8051198233932684,
+          "pct_lt_1deg": 72.9820894104233,
+          "pct_lt_2deg": 91.06845930923085,
+          "pct_lt_5deg": 94.67908214166944,
+          "shape_median_deg_median": 0.6385477002578701,
+          "shape_median_deg_mean": 1.2635315182110878,
+          "num_shapes_with_matched_pairs": 153,
+          "median_dist_rel": 0.00014963515515605493,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.7156600125783233,
+          "micro_set_f1_ang_2deg": 0.8930143718990939,
+          "micro_set_f1_geom_1deg": 0.7156600125783233,
+          "micro_set_f1_geom_2deg": 0.8930143718990939
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.8030691721132897,
+            "std": 0.025393362688494334,
+            "min": 0.771590413943355,
+            "max": 0.8340087145969498
+          },
+          "exact_match_rate": {
+            "mean": 0.6013071895424837,
+            "std": 0.05366987063753469,
+            "min": 0.5228758169934641,
+            "max": 0.673202614379085
+          },
+          "fp_per_shape": {
+            "mean": 0.8374183006535948,
+            "std": 0.0767352789376031,
+            "min": 0.7124183006535948,
+            "max": 0.934640522875817
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.9188883053221288,
+            "std": 0.005358226707179676,
+            "min": 0.9131154684095861,
+            "max": 0.9280392156862746
+          },
+          "exact_match_rate": {
+            "mean": 0.880718954248366,
+            "std": 0.017728139632163895,
+            "min": 0.8562091503267973,
+            "max": 0.9084967320261438
+          },
+          "fp_per_shape": {
+            "mean": 0.3758169934640523,
+            "std": 0.04133696287801804,
+            "min": 0.32679738562091504,
+            "max": 0.42483660130718953
+          }
+        }
+      },
+      "m_gt": 5
+    },
+    "6": {
+      "n_shapes": 33,
+      "count_stability": {
+        "mean_k_pred": 3.662878787878788,
+        "mean_within_shape_std_k": 1.2561332392439482,
+        "exact_k_constant_rate": 0.0,
+        "k_match_identity_rate": 0.24242424242424243,
+        "mean_abs_k_diff_vs_identity": 1.5194805194805194,
+        "k_match_gt_rate": 0.08333333333333333,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 231,
+          "num_matched_plane_pairs": 716,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.24242424242424243,
+          "mean_abs_count_diff": 1.5194805194805194,
+          "median_deg": 9.117193117229284,
+          "mean_deg": 13.147747162140824,
+          "p25_deg": 3.023430138816759,
+          "p75_deg": 18.07848216707913,
+          "p90_deg": 28.872154395484124,
+          "pct_lt_1deg": 12.011173184357542,
+          "pct_lt_2deg": 20.11173184357542,
+          "pct_lt_5deg": 32.68156424581006,
+          "shape_median_deg_median": 8.81685298726308,
+          "shape_median_deg_mean": 8.488667680230373,
+          "num_shapes_with_matched_pairs": 33,
+          "median_dist_rel": 0.00018080158019235826,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.09646662927650028,
+          "micro_set_f1_ang_2deg": 0.16152551878855861,
+          "micro_set_f1_geom_1deg": 0.09646662927650028,
+          "micro_set_f1_geom_2deg": 0.16152551878855861
+        },
+        "all_pairs": {
+          "num_pairs": 924,
+          "num_matched_plane_pairs": 2738,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.23484848484848486,
+          "mean_abs_count_diff": 1.3993506493506493,
+          "median_deg": 10.07486556207855,
+          "mean_deg": 14.144022938738116,
+          "p25_deg": 3.7796149040208986,
+          "p75_deg": 19.82573145334267,
+          "p90_deg": 32.511380412966396,
+          "pct_lt_1deg": 11.650840029218408,
+          "pct_lt_2deg": 17.384952520087655,
+          "pct_lt_5deg": 30.021913805697594,
+          "shape_median_deg_median": 10.326152319056234,
+          "shape_median_deg_mean": 9.001763590581863,
+          "num_shapes_with_matched_pairs": 33,
+          "median_dist_rel": 0.00020212748119013084,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.09425321317772196,
+          "micro_set_f1_ang_2deg": 0.140641158221303,
+          "micro_set_f1_geom_1deg": 0.09425321317772196,
+          "micro_set_f1_geom_2deg": 0.140641158221303
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.06882590788840788,
+            "std": 0.013933878745721405,
+            "min": 0.05387205387205387,
+            "max": 0.0906986531986532
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 3.1515151515151514,
+            "std": 0.22734486589611916,
+            "min": 2.878787878787879,
+            "max": 3.5757575757575757
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.12749143217893216,
+            "std": 0.021894546320220094,
+            "min": 0.08813131313131313,
+            "max": 0.14494949494949494
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 2.6818181818181817,
+            "std": 0.17370045582457908,
+            "min": 2.4545454545454546,
+            "max": 2.9696969696969697
+          }
+        }
+      },
+      "m_gt": 6
+    },
+    "7": {
+      "n_shapes": 32,
+      "count_stability": {
+        "mean_k_pred": 2.12890625,
+        "mean_within_shape_std_k": 1.0536122397588303,
+        "exact_k_constant_rate": 0.0,
+        "k_match_identity_rate": 0.26339285714285715,
+        "mean_abs_k_diff_vs_identity": 1.1741071428571428,
+        "k_match_gt_rate": 0.0,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 224,
+          "num_matched_plane_pairs": 342,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 20,
+          "matched_pair_coverage_rate": 0.9107142857142857,
+          "exact_count_match_rate": 0.26339285714285715,
+          "mean_abs_count_diff": 1.1741071428571428,
+          "median_deg": 3.0011482226726383,
+          "mean_deg": 16.17814742761351,
+          "p25_deg": 0.4643777421017537,
+          "p75_deg": 23.279340465528772,
+          "p90_deg": 47.69996252444417,
+          "pct_lt_1deg": 44.15204678362573,
+          "pct_lt_2deg": 48.24561403508772,
+          "pct_lt_5deg": 52.33918128654971,
+          "shape_median_deg_median": 0.9894152218873059,
+          "shape_median_deg_mean": 6.858542473724322,
+          "num_shapes_with_matched_pairs": 30,
+          "median_dist_rel": 0.0001782836311277858,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.31890179514255546,
+          "micro_set_f1_ang_2deg": 0.3484688489968321,
+          "micro_set_f1_geom_1deg": 0.31890179514255546,
+          "micro_set_f1_geom_2deg": 0.3484688489968321
+        },
+        "all_pairs": {
+          "num_pairs": 896,
+          "num_matched_plane_pairs": 1379,
+          "both_empty_pairs": 3,
+          "one_empty_pairs": 50,
+          "matched_pair_coverage_rate": 0.9408482142857143,
+          "exact_count_match_rate": 0.25669642857142855,
+          "mean_abs_count_diff": 1.1796875,
+          "median_deg": 2.7935592307382247,
+          "mean_deg": 16.142342731705565,
+          "p25_deg": 0.4949794567370225,
+          "p75_deg": 24.393321137829105,
+          "p90_deg": 47.92300079105643,
+          "pct_lt_1deg": 45.17766497461929,
+          "pct_lt_2deg": 49.23857868020304,
+          "pct_lt_5deg": 52.64684554024656,
+          "shape_median_deg_median": 0.9561382979138893,
+          "shape_median_deg_mean": 5.5194730639250995,
+          "num_shapes_with_matched_pairs": 32,
+          "median_dist_rel": 0.0001910613287241519,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.326605504587156,
+          "micro_set_f1_ang_2deg": 0.3559633027522936,
+          "micro_set_f1_geom_1deg": 0.326605504587156,
+          "micro_set_f1_geom_2deg": 0.3559633027522936
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.11667596726190474,
+            "std": 0.010049439637915592,
+            "min": 0.0982142857142857,
+            "max": 0.126860119047619
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 1.29296875,
+            "std": 0.23441219942885103,
+            "min": 0.84375,
+            "max": 1.53125
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.14828869047619048,
+            "std": 0.015750377683394837,
+            "min": 0.12872023809523808,
+            "max": 0.17410714285714285
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 1.0390625,
+            "std": 0.1608692209529219,
+            "min": 0.75,
+            "max": 1.21875
+          }
+        }
+      },
+      "m_gt": 7
+    },
+    "8": {
+      "n_shapes": 33,
+      "count_stability": {
+        "mean_k_pred": 1.4621212121212122,
+        "mean_within_shape_std_k": 0.8912082201941357,
+        "exact_k_constant_rate": 0.030303030303030304,
+        "k_match_identity_rate": 0.36796536796536794,
+        "mean_abs_k_diff_vs_identity": 0.987012987012987,
+        "k_match_gt_rate": 0.0,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 231,
+          "num_matched_plane_pairs": 199,
+          "both_empty_pairs": 10,
+          "one_empty_pairs": 64,
+          "matched_pair_coverage_rate": 0.6796536796536796,
+          "exact_count_match_rate": 0.36796536796536794,
+          "mean_abs_count_diff": 0.987012987012987,
+          "median_deg": 12.455843334974121,
+          "mean_deg": 23.301394840210175,
+          "p25_deg": 0.8508174562401886,
+          "p75_deg": 36.56139336706096,
+          "p90_deg": 65.73674729105932,
+          "pct_lt_1deg": 29.145728643216078,
+          "pct_lt_2deg": 33.66834170854271,
+          "pct_lt_5deg": 38.19095477386934,
+          "shape_median_deg_median": 14.9907033799802,
+          "shape_median_deg_mean": 20.029038040792564,
+          "num_shapes_with_matched_pairs": 26,
+          "median_dist_rel": 0.00021031120226715322,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.1853035143769968,
+          "micro_set_f1_ang_2deg": 0.21405750798722045,
+          "micro_set_f1_geom_1deg": 0.1853035143769968,
+          "micro_set_f1_geom_2deg": 0.21405750798722045
+        },
+        "all_pairs": {
+          "num_pairs": 924,
+          "num_matched_plane_pairs": 902,
+          "both_empty_pairs": 42,
+          "one_empty_pairs": 210,
+          "matched_pair_coverage_rate": 0.7272727272727273,
+          "exact_count_match_rate": 0.3560606060606061,
+          "mean_abs_count_diff": 0.9718614718614719,
+          "median_deg": 10.19709148328311,
+          "mean_deg": 18.97891170130756,
+          "p25_deg": 0.7411967469953538,
+          "p75_deg": 29.354122883825347,
+          "p90_deg": 52.449623208417385,
+          "pct_lt_1deg": 30.93126385809313,
+          "pct_lt_2deg": 35.92017738359202,
+          "pct_lt_5deg": 40.909090909090914,
+          "shape_median_deg_median": 16.093011913952093,
+          "shape_median_deg_mean": 13.93642965326689,
+          "num_shapes_with_matched_pairs": 33,
+          "median_dist_rel": 0.00020182658241373522,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.20651369356032567,
+          "micro_set_f1_ang_2deg": 0.23982235381199113,
+          "micro_set_f1_geom_1deg": 0.20651369356032567,
+          "micro_set_f1_geom_2deg": 0.23982235381199113
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.04373421717171717,
+            "std": 0.006225194737904174,
+            "min": 0.03156565656565657,
+            "max": 0.05176767676767677
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 1.0946969696969697,
+            "std": 0.1574070858826933,
+            "min": 0.8787878787878788,
+            "max": 1.3333333333333333
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.06766887626262626,
+            "std": 0.010253984449424337,
+            "min": 0.05303030303030303,
+            "max": 0.08838383838383838
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.8636363636363638,
+            "std": 0.1383927910229072,
+            "min": 0.6363636363636364,
+            "max": 1.0303030303030303
+          }
+        }
+      },
+      "m_gt": 8
+    },
+    "9": {
+      "n_shapes": 24,
+      "count_stability": {
+        "mean_k_pred": 1.1041666666666667,
+        "mean_within_shape_std_k": 0.5456817654046164,
+        "exact_k_constant_rate": 0.08333333333333333,
+        "k_match_identity_rate": 0.5297619047619048,
+        "mean_abs_k_diff_vs_identity": 0.5119047619047619,
+        "k_match_gt_rate": 0.0,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 168,
+          "num_matched_plane_pairs": 147,
+          "both_empty_pairs": 7,
+          "one_empty_pairs": 24,
+          "matched_pair_coverage_rate": 0.8154761904761905,
+          "exact_count_match_rate": 0.5297619047619048,
+          "mean_abs_count_diff": 0.5119047619047619,
+          "median_deg": 0.533993275081789,
+          "mean_deg": 6.222624108972674,
+          "p25_deg": 0.32190927789275303,
+          "p75_deg": 0.7483665619682736,
+          "p90_deg": 1.7091614864331235,
+          "pct_lt_1deg": 88.43537414965986,
+          "pct_lt_2deg": 89.79591836734694,
+          "pct_lt_5deg": 91.15646258503402,
+          "shape_median_deg_median": 0.5008299262818546,
+          "shape_median_deg_mean": 0.5306549396648118,
+          "num_shapes_with_matched_pairs": 22,
+          "median_dist_rel": 0.0001890488739161556,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6842105263157895,
+          "micro_set_f1_ang_2deg": 0.6947368421052632,
+          "micro_set_f1_geom_1deg": 0.6842105263157895,
+          "micro_set_f1_geom_2deg": 0.6947368421052632
+        },
+        "all_pairs": {
+          "num_pairs": 672,
+          "num_matched_plane_pairs": 555,
+          "both_empty_pairs": 25,
+          "one_empty_pairs": 132,
+          "matched_pair_coverage_rate": 0.7663690476190477,
+          "exact_count_match_rate": 0.5163690476190477,
+          "mean_abs_count_diff": 0.5565476190476191,
+          "median_deg": 0.5346315565474903,
+          "mean_deg": 7.767752801175589,
+          "p25_deg": 0.3339607525489159,
+          "p75_deg": 0.7757924718608956,
+          "p90_deg": 15.493987382576943,
+          "pct_lt_1deg": 84.14414414414414,
+          "pct_lt_2deg": 87.56756756756758,
+          "pct_lt_5deg": 88.64864864864866,
+          "shape_median_deg_median": 0.5510047994351279,
+          "shape_median_deg_mean": 0.5641301106799411,
+          "num_shapes_with_matched_pairs": 24,
+          "median_dist_rel": 0.00019703025930575675,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6293800539083558,
+          "micro_set_f1_ang_2deg": 0.6549865229110512,
+          "micro_set_f1_geom_1deg": 0.6293800539083558,
+          "micro_set_f1_geom_2deg": 0.6549865229110512
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.09317129629629631,
+            "std": 0.008090032951537741,
+            "min": 0.08333333333333333,
+            "max": 0.1111111111111111
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.2604166666666667,
+            "std": 0.1312901488101951,
+            "min": 0.08333333333333333,
+            "max": 0.4166666666666667
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.10127314814814814,
+            "std": 0.007898525735777897,
+            "min": 0.0925925925925926,
+            "max": 0.1111111111111111
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.1875,
+            "std": 0.10681165741027596,
+            "min": 0.08333333333333333,
+            "max": 0.3333333333333333
+          }
+        }
+      },
+      "m_gt": 9
+    },
+    "10": {
+      "n_shapes": 15,
+      "count_stability": {
+        "mean_k_pred": 0.6916666666666667,
+        "mean_within_shape_std_k": 0.727143745875993,
+        "exact_k_constant_rate": 0.0,
+        "k_match_identity_rate": 0.3047619047619048,
+        "mean_abs_k_diff_vs_identity": 0.9238095238095239,
+        "k_match_gt_rate": 0.0,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 105,
+          "num_matched_plane_pairs": 29,
+          "both_empty_pairs": 18,
+          "one_empty_pairs": 58,
+          "matched_pair_coverage_rate": 0.2761904761904762,
+          "exact_count_match_rate": 0.3047619047619048,
+          "mean_abs_count_diff": 0.9238095238095239,
+          "median_deg": 33.91659567030477,
+          "mean_deg": 31.9430755646831,
+          "p25_deg": 13.288945348939802,
+          "p75_deg": 44.65529665623716,
+          "p90_deg": 54.09867002664069,
+          "pct_lt_1deg": 0.0,
+          "pct_lt_2deg": 6.896551724137931,
+          "pct_lt_5deg": 13.793103448275861,
+          "shape_median_deg_median": 33.91659567030477,
+          "shape_median_deg_mean": 30.60813933304168,
+          "num_shapes_with_matched_pairs": 9,
+          "median_dist_rel": 0.00023419335697189822,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.0,
+          "micro_set_f1_ang_2deg": 0.025806451612903226,
+          "micro_set_f1_geom_1deg": 0.0,
+          "micro_set_f1_geom_2deg": 0.025806451612903226
+        },
+        "all_pairs": {
+          "num_pairs": 420,
+          "num_matched_plane_pairs": 127,
+          "both_empty_pairs": 104,
+          "one_empty_pairs": 198,
+          "matched_pair_coverage_rate": 0.28095238095238095,
+          "exact_count_match_rate": 0.38571428571428573,
+          "mean_abs_count_diff": 0.7785714285714286,
+          "median_deg": 34.527675841269094,
+          "mean_deg": 35.89799330860976,
+          "p25_deg": 14.02748769938561,
+          "p75_deg": 53.611199630347656,
+          "p90_deg": 78.45879567490874,
+          "pct_lt_1deg": 1.574803149606299,
+          "pct_lt_2deg": 3.149606299212598,
+          "pct_lt_5deg": 10.236220472440944,
+          "shape_median_deg_median": 31.848018738535256,
+          "shape_median_deg_mean": 30.656551863762115,
+          "num_shapes_with_matched_pairs": 14,
+          "median_dist_rel": 0.00022276107067058568,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.0068846815834767644,
+          "micro_set_f1_ang_2deg": 0.013769363166953529,
+          "micro_set_f1_geom_1deg": 0.0068846815834767644,
+          "micro_set_f1_geom_2deg": 0.013769363166953529
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.006666666666666666,
+            "std": 0.006900655593423542,
+            "min": 0.0,
+            "max": 0.016666666666666666
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.6166666666666666,
+            "std": 0.11683661091795522,
+            "min": 0.4666666666666667,
+            "max": 0.8
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.022083333333333333,
+            "std": 0.013085494210390325,
+            "min": 0.006666666666666667,
+            "max": 0.04333333333333333
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.45,
+            "std": 0.1699673171197595,
+            "min": 0.26666666666666666,
+            "max": 0.7333333333333333
+          }
+        }
+      },
+      "m_gt": 10
+    },
+    "11": {
+      "n_shapes": 14,
+      "count_stability": {
+        "mean_k_pred": 0.8214285714285714,
+        "mean_within_shape_std_k": 0.5242312466646865,
+        "exact_k_constant_rate": 0.0,
+        "k_match_identity_rate": 0.6530612244897959,
+        "mean_abs_k_diff_vs_identity": 0.3673469387755102,
+        "k_match_gt_rate": 0.0,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 98,
+          "num_matched_plane_pairs": 70,
+          "both_empty_pairs": 5,
+          "one_empty_pairs": 24,
+          "matched_pair_coverage_rate": 0.7040816326530612,
+          "exact_count_match_rate": 0.6530612244897959,
+          "mean_abs_count_diff": 0.3673469387755102,
+          "median_deg": 0.409534213718762,
+          "mean_deg": 2.407021465007652,
+          "p25_deg": 0.25998258467320673,
+          "p75_deg": 0.6857049156921475,
+          "p90_deg": 0.8535384184808197,
+          "pct_lt_1deg": 94.28571428571428,
+          "pct_lt_2deg": 97.14285714285714,
+          "pct_lt_5deg": 97.14285714285714,
+          "shape_median_deg_median": 0.461428984781909,
+          "shape_median_deg_mean": 0.4605263149455736,
+          "num_shapes_with_matched_pairs": 13,
+          "median_dist_rel": 0.00015345110661463854,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.75,
+          "micro_set_f1_ang_2deg": 0.7727272727272727,
+          "micro_set_f1_geom_1deg": 0.75,
+          "micro_set_f1_geom_2deg": 0.7727272727272727
+        },
+        "all_pairs": {
+          "num_pairs": 392,
+          "num_matched_plane_pairs": 225,
+          "both_empty_pairs": 28,
+          "one_empty_pairs": 140,
+          "matched_pair_coverage_rate": 0.5714285714285714,
+          "exact_count_match_rate": 0.548469387755102,
+          "mean_abs_count_diff": 0.49489795918367346,
+          "median_deg": 0.461428984781909,
+          "mean_deg": 1.9123332474416033,
+          "p25_deg": 0.2947568452729185,
+          "p75_deg": 0.7134218710533854,
+          "p90_deg": 0.9770283664170621,
+          "pct_lt_1deg": 90.66666666666666,
+          "pct_lt_2deg": 98.22222222222223,
+          "pct_lt_5deg": 98.22222222222223,
+          "shape_median_deg_median": 0.5392436234785817,
+          "shape_median_deg_mean": 3.7009925361967775,
+          "num_shapes_with_matched_pairs": 14,
+          "median_dist_rel": 0.0001812985535469263,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6335403726708074,
+          "micro_set_f1_ang_2deg": 0.6863354037267081,
+          "micro_set_f1_geom_1deg": 0.6335403726708074,
+          "micro_set_f1_geom_2deg": 0.6863354037267081
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.06588203463203464,
+            "std": 0.011118968373872443,
+            "min": 0.045454545454545456,
+            "max": 0.0844155844155844
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.08928571428571427,
+            "std": 0.11293848786315641,
+            "min": 0.0,
+            "max": 0.2857142857142857
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.07142857142857142,
+            "std": 0.011511756628933995,
+            "min": 0.05844155844155845,
+            "max": 0.0844155844155844
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 0.03571428571428571,
+            "std": 0.05399492471560389,
+            "min": 0.0,
+            "max": 0.14285714285714285
+          }
+        }
+      },
+      "m_gt": 11
+    }
+  },
+  "by_k_bucket": {
+    "K=1": {
+      "n_shapes": 59,
+      "count_stability": {
+        "mean_k_pred": 1.0,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 413,
+          "num_matched_plane_pairs": 413,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.5011999609869261,
+          "mean_deg": 0.5335667903227198,
+          "p25_deg": 0.33054118616038797,
+          "p75_deg": 0.7180062841481091,
+          "p90_deg": 0.8818680471872089,
+          "pct_lt_1deg": 94.91525423728814,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.5018351715471798,
+          "shape_median_deg_mean": 0.5175871979329647,
+          "num_shapes_with_matched_pairs": 59,
+          "median_dist_rel": 0.0001379535045218103,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9491525423728814,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9491525423728814,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 1652,
+          "num_matched_plane_pairs": 1652,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.48382643010689763,
+          "mean_deg": 0.5245500072198103,
+          "p25_deg": 0.314651438450795,
+          "p75_deg": 0.7014213502418774,
+          "p90_deg": 0.8969903099802311,
+          "pct_lt_1deg": 94.24939467312349,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.49538676946477334,
+          "shape_median_deg_mean": 0.5063311262735763,
+          "num_shapes_with_matched_pairs": 59,
+          "median_dist_rel": 0.00015142920886754055,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9424939467312349,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9424939467312349,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9766949152542374,
+            "std": 0.02207576577337829,
+            "min": 0.9491525423728814,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 0.9766949152542374,
+            "std": 0.02207576577337829,
+            "min": 0.9491525423728814,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.023305084745762712,
+            "std": 0.022075765773378293,
+            "min": 0.0,
+            "max": 0.05084745762711865
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "K=2-3": {
+      "n_shapes": 481,
+      "count_stability": {
+        "mean_k_pred": 2.477910602910603,
+        "mean_within_shape_std_k": 0.04740134398165697,
+        "exact_k_constant_rate": 0.975051975051975,
+        "k_match_identity_rate": 0.9777249777249777,
+        "mean_abs_k_diff_vs_identity": 0.060291060291060294,
+        "k_match_gt_rate": 0.9784303534303534,
+        "k_match_gt_all_rot_rate": 0.975051975051975
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 3367,
+          "num_matched_plane_pairs": 8245,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9777249777249777,
+          "mean_abs_count_diff": 0.060291060291060294,
+          "median_deg": 0.35254416986650283,
+          "mean_deg": 0.7397337153015863,
+          "p25_deg": 0.218766997279514,
+          "p75_deg": 0.5194790399255074,
+          "p90_deg": 0.7367530328814744,
+          "pct_lt_1deg": 95.29411764705881,
+          "pct_lt_2deg": 96.90721649484536,
+          "pct_lt_5deg": 97.55003032140691,
+          "shape_median_deg_median": 0.3500069117322097,
+          "shape_median_deg_mean": 0.5967667748874778,
+          "num_shapes_with_matched_pairs": 481,
+          "median_dist_rel": 0.00017056131820162554,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9413526627927874,
+          "micro_set_f1_ang_2deg": 0.9572874857724795,
+          "micro_set_f1_geom_1deg": 0.9413526627927874,
+          "micro_set_f1_geom_2deg": 0.9572874857724795
+        },
+        "all_pairs": {
+          "num_pairs": 13468,
+          "num_matched_plane_pairs": 33002,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9782447282447282,
+          "mean_abs_count_diff": 0.05501930501930502,
+          "median_deg": 0.3542852636209349,
+          "mean_deg": 0.7616594891963885,
+          "p25_deg": 0.22323945450552496,
+          "p75_deg": 0.5237160063045986,
+          "p90_deg": 0.7404926067466718,
+          "pct_lt_1deg": 95.17604993636749,
+          "pct_lt_2deg": 96.90321798678868,
+          "pct_lt_5deg": 97.54257317738319,
+          "shape_median_deg_median": 0.3547842757136841,
+          "shape_median_deg_mean": 0.595190212461405,
+          "num_shapes_with_matched_pairs": 481,
+          "median_dist_rel": 0.00017458191203156614,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9411940969361001,
+          "micro_set_f1_ang_2deg": 0.95827402801708,
+          "micro_set_f1_geom_1deg": 0.9411940969361001,
+          "micro_set_f1_geom_2deg": 0.95827402801708
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.966491353991354,
+            "std": 0.0011643383690389908,
+            "min": 0.9650034650034649,
+            "max": 0.9685262185262186
+          },
+          "exact_match_rate": {
+            "mean": 0.9602390852390852,
+            "std": 0.0023409389323484366,
+            "min": 0.9563409563409564,
+            "max": 0.9625779625779626
+          },
+          "fp_per_shape": {
+            "mean": 0.12655925155925157,
+            "std": 0.0037582568265054246,
+            "min": 0.11850311850311851,
+            "max": 0.1288981288981289
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.976842226842227,
+            "std": 0.0005309212029617195,
+            "min": 0.9761492261492263,
+            "max": 0.9775929775929775
+          },
+          "exact_match_rate": {
+            "mean": 0.975051975051975,
+            "std": 0.0,
+            "min": 0.975051975051975,
+            "max": 0.975051975051975
+          },
+          "fp_per_shape": {
+            "mean": 0.10135135135135136,
+            "std": 0.005182633907518607,
+            "min": 0.09355509355509356,
+            "max": 0.1101871101871102
+          }
+        }
+      }
+    },
+    "K=4-5": {
+      "n_shapes": 309,
+      "count_stability": {
+        "mean_k_pred": 4.605987055016182,
+        "mean_within_shape_std_k": 0.18320098147438604,
+        "exact_k_constant_rate": 0.7734627831715211,
+        "k_match_identity_rate": 0.8793342579750347,
+        "mean_abs_k_diff_vs_identity": 0.21729079981507166,
+        "k_match_gt_rate": 0.9065533980582524,
+        "k_match_gt_all_rot_rate": 0.7734627831715211
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 2163,
+          "num_matched_plane_pairs": 9760,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.8793342579750347,
+          "mean_abs_count_diff": 0.21729079981507166,
+          "median_deg": 0.7011710723576534,
+          "mean_deg": 1.63247373999384,
+          "p25_deg": 0.4298785028995212,
+          "p75_deg": 1.1191761472162969,
+          "p90_deg": 2.097690734839124,
+          "pct_lt_1deg": 69.65163934426229,
+          "pct_lt_2deg": 89.52868852459017,
+          "pct_lt_5deg": 93.81147540983606,
+          "shape_median_deg_median": 0.6718865940103138,
+          "shape_median_deg_mean": 1.2567176031922678,
+          "num_shapes_with_matched_pairs": 309,
+          "median_dist_rel": 0.00014967709776098515,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6801400700350175,
+          "micro_set_f1_ang_2deg": 0.8742371185592797,
+          "micro_set_f1_geom_1deg": 0.6801400700350175,
+          "micro_set_f1_geom_2deg": 0.8742371185592797
+        },
+        "all_pairs": {
+          "num_pairs": 8652,
+          "num_matched_plane_pairs": 39038,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.8892741562644475,
+          "mean_abs_count_diff": 0.18793342579750347,
+          "median_deg": 0.6986465016664609,
+          "mean_deg": 1.6800377725139148,
+          "p25_deg": 0.4249936107012289,
+          "p75_deg": 1.1181636206991625,
+          "p90_deg": 2.1381743063422634,
+          "pct_lt_1deg": 70.01895588913366,
+          "pct_lt_2deg": 89.36420923203033,
+          "pct_lt_5deg": 93.65490035350172,
+          "shape_median_deg_median": 0.6684106179894329,
+          "shape_median_deg_mean": 1.2714041373776999,
+          "num_shapes_with_matched_pairs": 309,
+          "median_dist_rel": 0.00015221732783285207,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.6859049961105117,
+          "micro_set_f1_ang_2deg": 0.8754109056234474,
+          "micro_set_f1_geom_1deg": 0.6859049961105117,
+          "micro_set_f1_geom_2deg": 0.8754109056234474
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.7865886500231161,
+            "std": 0.018249431233577165,
+            "min": 0.7662189859762675,
+            "max": 0.8117926490984743
+          },
+          "exact_match_rate": {
+            "mean": 0.5906148867313916,
+            "std": 0.03240865865616621,
+            "min": 0.5533980582524272,
+            "max": 0.6375404530744336
+          },
+          "fp_per_shape": {
+            "mean": 0.9093851132686084,
+            "std": 0.08254466583282391,
+            "min": 0.8058252427184466,
+            "max": 1.006472491909385
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.9233295609236143,
+            "std": 0.004255148981992492,
+            "min": 0.917108183079057,
+            "max": 0.9286623516720606
+          },
+          "exact_match_rate": {
+            "mean": 0.8826860841423948,
+            "std": 0.013145693211385069,
+            "min": 0.86084142394822,
+            "max": 0.9029126213592233
+          },
+          "fp_per_shape": {
+            "mean": 0.4231391585760518,
+            "std": 0.03721180291301361,
+            "min": 0.35275080906148865,
+            "max": 0.4692556634304207
+          }
+        }
+      }
+    },
+    "K>=6": {
+      "n_shapes": 151,
+      "count_stability": {
+        "mean_k_pred": 1.8915562913907285,
+        "mean_within_shape_std_k": 0.9001365287741432,
+        "exact_k_constant_rate": 0.019867549668874173,
+        "k_match_identity_rate": 0.36423841059602646,
+        "mean_abs_k_diff_vs_identity": 1.0037842951750235,
+        "k_match_gt_rate": 0.018211920529801324,
+        "k_match_gt_all_rot_rate": 0.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 1057,
+          "num_matched_plane_pairs": 1503,
+          "both_empty_pairs": 40,
+          "one_empty_pairs": 190,
+          "matched_pair_coverage_rate": 0.78240302743614,
+          "exact_count_match_rate": 0.36423841059602646,
+          "mean_abs_count_diff": 1.0037842951750235,
+          "median_deg": 6.621608765975117,
+          "mean_deg": 14.366771390208784,
+          "p25_deg": 0.6996979340835434,
+          "p75_deg": 19.5037414984371,
+          "p90_deg": 39.817223639878264,
+          "pct_lt_1deg": 32.66799733865602,
+          "pct_lt_2deg": 38.456420492348634,
+          "pct_lt_5deg": 46.24085163007319,
+          "shape_median_deg_median": 1.4105490952908701,
+          "shape_median_deg_mean": 9.77272031191152,
+          "num_shapes_with_matched_pairs": 133,
+          "median_dist_rel": 0.00018328259787432687,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.24145561839193508,
+          "micro_set_f1_ang_2deg": 0.2842389968035407,
+          "micro_set_f1_geom_1deg": 0.24145561839193508,
+          "micro_set_f1_geom_2deg": 0.2842389968035407
+        },
+        "all_pairs": {
+          "num_pairs": 4228,
+          "num_matched_plane_pairs": 5926,
+          "both_empty_pairs": 202,
+          "one_empty_pairs": 730,
+          "matched_pair_coverage_rate": 0.7795648060548723,
+          "exact_count_match_rate": 0.3547776726584674,
+          "mean_abs_count_diff": 0.9798959318826869,
+          "median_deg": 7.1780149552659305,
+          "mean_deg": 14.749582639788493,
+          "p25_deg": 0.6930600703493902,
+          "p75_deg": 21.10325088444023,
+          "p90_deg": 40.567389624537306,
+          "pct_lt_1deg": 31.96085048936888,
+          "pct_lt_2deg": 36.95578805264934,
+          "pct_lt_5deg": 44.60006749915626,
+          "shape_median_deg_median": 2.238726102938224,
+          "shape_median_deg_mean": 9.520855062322369,
+          "num_shapes_with_matched_pairs": 150,
+          "median_dist_rel": 0.0001984553891048768,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.23682400750234447,
+          "micro_set_f1_ang_2deg": 0.27383557361675526,
+          "micro_set_f1_geom_1deg": 0.23682400750234447,
+          "micro_set_f1_geom_2deg": 0.27383557361675526
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.07090446804850778,
+            "std": 0.0053286208866119384,
+            "min": 0.06309822443928405,
+            "max": 0.07848470514033427
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 1.3129139072847682,
+            "std": 0.03905921542732832,
+            "min": 1.271523178807947,
+            "max": 1.3973509933774835
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.09898896575738464,
+            "std": 0.008224805989330678,
+            "min": 0.08484985856674598,
+            "max": 0.10843582466099022
+          },
+          "exact_match_rate": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "fp_per_shape": {
+            "mean": 1.0728476821192054,
+            "std": 0.046559904633355804,
+            "min": 1.0066225165562914,
+            "max": 1.1523178807947019
+          }
+        }
+      }
+    }
+  },
+  "by_category": {
+    "astroid": {
+      "n_shapes": 117,
+      "count_stability": {
+        "mean_k_pred": 4.4743589743589745,
+        "mean_within_shape_std_k": 0.047445896447789175,
+        "exact_k_constant_rate": 0.8803418803418803,
+        "k_match_identity_rate": 0.9462759462759462,
+        "mean_abs_k_diff_vs_identity": 0.05372405372405373,
+        "k_match_gt_rate": 0.9786324786324786,
+        "k_match_gt_all_rot_rate": 0.8803418803418803
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 819,
+          "num_matched_plane_pairs": 3635,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9462759462759462,
+          "mean_abs_count_diff": 0.05372405372405373,
+          "median_deg": 0.5992458381091779,
+          "mean_deg": 0.7529851724941855,
+          "p25_deg": 0.3832004208750115,
+          "p75_deg": 0.9019838657617437,
+          "p90_deg": 1.2524236123041652,
+          "pct_lt_1deg": 81.10041265474554,
+          "pct_lt_2deg": 97.82668500687758,
+          "pct_lt_5deg": 99.80742778541953,
+          "shape_median_deg_median": 0.5847799103640082,
+          "shape_median_deg_mean": 0.6256077072956808,
+          "num_shapes_with_matched_pairs": 117,
+          "median_dist_rel": 0.00013662671401744002,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.8061252392671588,
+          "micro_set_f1_ang_2deg": 0.9723817336614712,
+          "micro_set_f1_geom_1deg": 0.8061252392671588,
+          "micro_set_f1_geom_2deg": 0.9723817336614712
+        },
+        "all_pairs": {
+          "num_pairs": 3276,
+          "num_matched_plane_pairs": 14595,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9615384615384616,
+          "mean_abs_count_diff": 0.038461538461538464,
+          "median_deg": 0.6029020757493794,
+          "mean_deg": 0.7619891017616055,
+          "p25_deg": 0.3794976634311452,
+          "p75_deg": 0.9063783482508002,
+          "p90_deg": 1.2928123621437446,
+          "pct_lt_1deg": 80.32887975334019,
+          "pct_lt_2deg": 97.4306269270298,
+          "pct_lt_5deg": 99.74648852346694,
+          "shape_median_deg_median": 0.591760605813632,
+          "shape_median_deg_mean": 0.6142632731770347,
+          "num_shapes_with_matched_pairs": 117,
+          "median_dist_rel": 0.00013834945446733132,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.7998362668849774,
+          "micro_set_f1_ang_2deg": 0.9701187065083913,
+          "micro_set_f1_geom_1deg": 0.7998362668849774,
+          "micro_set_f1_geom_2deg": 0.9701187065083913
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.8840811965811965,
+            "std": 0.01511329886768401,
+            "min": 0.8693304843304842,
+            "max": 0.9086467236467235
+          },
+          "exact_match_rate": {
+            "mean": 0.7051282051282051,
+            "std": 0.02702801418947333,
+            "min": 0.6581196581196581,
+            "max": 0.7521367521367521
+          },
+          "fp_per_shape": {
+            "mean": 0.37713675213675213,
+            "std": 0.04578551074028651,
+            "min": 0.3076923076923077,
+            "max": 0.4358974358974359
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.9921029202279202,
+            "std": 0.00456530522586724,
+            "min": 0.9876068376068375,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 0.967948717948718,
+            "std": 0.016940704426754088,
+            "min": 0.9487179487179487,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.014957264957264958,
+            "std": 0.012718355711843503,
+            "min": 0.0,
+            "max": 0.03418803418803419
+          }
+        }
+      }
+    },
+    "citrus": {
+      "n_shapes": 122,
+      "count_stability": {
+        "mean_k_pred": 2.5,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 854,
+          "num_matched_plane_pairs": 2135,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.35279571009727195,
+          "mean_deg": 0.3813418683586282,
+          "p25_deg": 0.22458299686933036,
+          "p75_deg": 0.5021187586135676,
+          "p90_deg": 0.6685958802025626,
+          "pct_lt_1deg": 98.92271662763467,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.354769819146841,
+          "shape_median_deg_mean": 0.37573469702866524,
+          "num_shapes_with_matched_pairs": 122,
+          "median_dist_rel": 0.00017282874423311107,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9892271662763467,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9892271662763467,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 3416,
+          "num_matched_plane_pairs": 8540,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.3590557014859602,
+          "mean_deg": 0.3935479186898491,
+          "p25_deg": 0.23043256497091286,
+          "p75_deg": 0.5202114024077541,
+          "p90_deg": 0.6892333989148002,
+          "pct_lt_1deg": 98.384074941452,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.36530830300357275,
+          "shape_median_deg_mean": 0.38254830898899167,
+          "num_shapes_with_matched_pairs": 122,
+          "median_dist_rel": 0.00017863926125958734,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9838407494145199,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9838407494145199,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9950193533697632,
+            "std": 0.0034987157014183356,
+            "min": 0.9904371584699454,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 0.9918032786885247,
+            "std": 0.0061961389017906165,
+            "min": 0.9836065573770492,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.010245901639344263,
+            "std": 0.008484412614865012,
+            "min": 0.0,
+            "max": 0.02459016393442623
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "egg_keplero": {
+      "n_shapes": 125,
+      "count_stability": {
+        "mean_k_pred": 1.528,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 875,
+          "num_matched_plane_pairs": 1337,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.4044806457456125,
+          "mean_deg": 0.44727974462684067,
+          "p25_deg": 0.25514432840344964,
+          "p75_deg": 0.5991246878746463,
+          "p90_deg": 0.7910516070265096,
+          "pct_lt_1deg": 96.78384442782348,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.41907789870780654,
+          "shape_median_deg_mean": 0.45239683712895745,
+          "num_shapes_with_matched_pairs": 125,
+          "median_dist_rel": 0.00017150038265251465,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9678384442782348,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9678384442782348,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 3500,
+          "num_matched_plane_pairs": 5348,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.3999471515228607,
+          "mean_deg": 0.4440224899131025,
+          "p25_deg": 0.25683968312515704,
+          "p75_deg": 0.5929732247347681,
+          "p90_deg": 0.7855724121686244,
+          "pct_lt_1deg": 97.00822737471952,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.42377712638925846,
+          "shape_median_deg_mean": 0.4397811554112298,
+          "num_shapes_with_matched_pairs": 125,
+          "median_dist_rel": 0.00017956043283195408,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9700822737471952,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9700822737471952,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.98325,
+            "std": 0.009967805317979632,
+            "min": 0.97,
+            "max": 0.996
+          },
+          "exact_match_rate": {
+            "mean": 0.98,
+            "std": 0.009561828874675158,
+            "min": 0.968,
+            "max": 0.992
+          },
+          "fp_per_shape": {
+            "mean": 0.02,
+            "std": 0.00956182887467515,
+            "min": 0.008,
+            "max": 0.032
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "geometric_petal": {
+      "n_shapes": 134,
+      "count_stability": {
+        "mean_k_pred": 2.362873134328358,
+        "mean_within_shape_std_k": 0.49594712012624237,
+        "exact_k_constant_rate": 0.39552238805970147,
+        "k_match_identity_rate": 0.6257995735607675,
+        "mean_abs_k_diff_vs_identity": 0.5405117270788913,
+        "k_match_gt_rate": 0.4141791044776119,
+        "k_match_gt_all_rot_rate": 0.3880597014925373
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 938,
+          "num_matched_plane_pairs": 1976,
+          "both_empty_pairs": 40,
+          "one_empty_pairs": 149,
+          "matched_pair_coverage_rate": 0.7985074626865671,
+          "exact_count_match_rate": 0.6257995735607675,
+          "mean_abs_count_diff": 0.5405117270788913,
+          "median_deg": 0.7772788598961711,
+          "mean_deg": 5.098609627888152,
+          "p25_deg": 0.4214199329955153,
+          "p75_deg": 1.5754897747275745,
+          "p90_deg": 15.938180563932658,
+          "pct_lt_1deg": 61.53846153846154,
+          "pct_lt_2deg": 78.08704453441295,
+          "pct_lt_5deg": 82.48987854251013,
+          "shape_median_deg_median": 0.7316780117152487,
+          "shape_median_deg_mean": 5.379457425236417,
+          "num_shapes_with_matched_pairs": 119,
+          "median_dist_rel": 0.00021043216330077436,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.5454137699035658,
+          "micro_set_f1_ang_2deg": 0.6920834267773043,
+          "micro_set_f1_geom_1deg": 0.5454137699035658,
+          "micro_set_f1_geom_2deg": 0.6920834267773043
+        },
+        "all_pairs": {
+          "num_pairs": 3752,
+          "num_matched_plane_pairs": 7861,
+          "both_empty_pairs": 194,
+          "one_empty_pairs": 585,
+          "matched_pair_coverage_rate": 0.7923773987206824,
+          "exact_count_match_rate": 0.622867803837953,
+          "mean_abs_count_diff": 0.5354477611940298,
+          "median_deg": 0.7837297730714672,
+          "mean_deg": 5.419614283390015,
+          "p25_deg": 0.42915313087352913,
+          "p75_deg": 1.708247582496269,
+          "p90_deg": 17.112043802291982,
+          "pct_lt_1deg": 60.90828138913624,
+          "pct_lt_2deg": 77.05126574227198,
+          "pct_lt_5deg": 81.99974557944282,
+          "shape_median_deg_median": 0.7928387161928622,
+          "shape_median_deg_mean": 7.2397861599982205,
+          "num_shapes_with_matched_pairs": 133,
+          "median_dist_rel": 0.0002236210809984949,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.5400710619818397,
+          "micro_set_f1_ang_2deg": 0.6832101968304101,
+          "micro_set_f1_geom_1deg": 0.5400710619818397,
+          "micro_set_f1_geom_2deg": 0.6832101968304101
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.38342230271801164,
+            "std": 0.014486793210715398,
+            "min": 0.3522312140595722,
+            "max": 0.394097477978075
+          },
+          "exact_match_rate": {
+            "mean": 0.2873134328358209,
+            "std": 0.023259514103700883,
+            "min": 0.2537313432835821,
+            "max": 0.3283582089552239
+          },
+          "fp_per_shape": {
+            "mean": 0.8208955223880596,
+            "std": 0.06874472897720046,
+            "min": 0.7238805970149254,
+            "max": 0.9104477611940298
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.455071646973466,
+            "std": 0.007652354912025309,
+            "min": 0.4400435592599772,
+            "max": 0.4628462126596455
+          },
+          "exact_match_rate": {
+            "mean": 0.4039179104477612,
+            "std": 0.010120915536272678,
+            "min": 0.3805970149253731,
+            "max": 0.41044776119402987
+          },
+          "fp_per_shape": {
+            "mean": 0.5186567164179103,
+            "std": 0.02848697060956798,
+            "min": 0.47761194029850745,
+            "max": 0.5597014925373134
+          }
+        }
+      }
+    },
+    "lemniscate": {
+      "n_shapes": 126,
+      "count_stability": {
+        "mean_k_pred": 2.492063492063492,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 882,
+          "num_matched_plane_pairs": 2198,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.33725450053322836,
+          "mean_deg": 0.3685270990836488,
+          "p25_deg": 0.20940791392275646,
+          "p75_deg": 0.48223921508381573,
+          "p90_deg": 0.6551102697028768,
+          "pct_lt_1deg": 99.09008189262967,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.34217141951978103,
+          "shape_median_deg_mean": 0.36098922903790187,
+          "num_shapes_with_matched_pairs": 126,
+          "median_dist_rel": 0.00018975750774479546,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9909008189262967,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9909008189262967,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 3528,
+          "num_matched_plane_pairs": 8792,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.33576488380308217,
+          "mean_deg": 0.36863730588799176,
+          "p25_deg": 0.21442444284623025,
+          "p75_deg": 0.48524272380919736,
+          "p90_deg": 0.650183345961455,
+          "pct_lt_1deg": 99.09008189262967,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.3482827866985908,
+          "shape_median_deg_mean": 0.3567478485785872,
+          "num_shapes_with_matched_pairs": 126,
+          "median_dist_rel": 0.0001892556505746623,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9909008189262967,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9909008189262967,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9902447089947091,
+            "std": 0.0036315964513665643,
+            "min": 0.9841269841269843,
+            "max": 0.9938271604938272
+          },
+          "exact_match_rate": {
+            "mean": 0.9831349206349207,
+            "std": 0.007865327055278697,
+            "min": 0.9682539682539683,
+            "max": 0.9920634920634921
+          },
+          "fp_per_shape": {
+            "mean": 0.021825396825396824,
+            "std": 0.008215066182647075,
+            "min": 0.015873015873015872,
+            "max": 0.03968253968253968
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "m_convexities": {
+      "n_shapes": 126,
+      "count_stability": {
+        "mean_k_pred": 3.5168650793650795,
+        "mean_within_shape_std_k": 1.06451820189623,
+        "exact_k_constant_rate": 0.10317460317460317,
+        "k_match_identity_rate": 0.35034013605442177,
+        "mean_abs_k_diff_vs_identity": 1.2709750566893423,
+        "k_match_gt_rate": 0.1765873015873016,
+        "k_match_gt_all_rot_rate": 0.0873015873015873
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 882,
+          "num_matched_plane_pairs": 2592,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 41,
+          "matched_pair_coverage_rate": 0.953514739229025,
+          "exact_count_match_rate": 0.35034013605442177,
+          "mean_abs_count_diff": 1.2709750566893423,
+          "median_deg": 4.594537900889197,
+          "mean_deg": 9.644085076958673,
+          "p25_deg": 0.8386136511484887,
+          "p75_deg": 12.903818420663983,
+          "p90_deg": 23.899478243213025,
+          "pct_lt_1deg": 28.39506172839506,
+          "pct_lt_2deg": 39.31327160493827,
+          "pct_lt_5deg": 51.697530864197525,
+          "shape_median_deg_median": 6.070246649511773,
+          "shape_median_deg_mean": 8.235004586311048,
+          "num_shapes_with_matched_pairs": 123,
+          "median_dist_rel": 0.0002186522908485706,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.23346550356859636,
+          "micro_set_f1_ang_2deg": 0.3232355273592387,
+          "micro_set_f1_geom_1deg": 0.23346550356859636,
+          "micro_set_f1_geom_2deg": 0.3232355273592387
+        },
+        "all_pairs": {
+          "num_pairs": 3528,
+          "num_matched_plane_pairs": 10311,
+          "both_empty_pairs": 8,
+          "one_empty_pairs": 145,
+          "matched_pair_coverage_rate": 0.9566326530612245,
+          "exact_count_match_rate": 0.3526077097505669,
+          "mean_abs_count_diff": 1.1884920634920635,
+          "median_deg": 4.749511601102473,
+          "mean_deg": 9.804026075640714,
+          "p25_deg": 0.8093406885729034,
+          "p75_deg": 13.570226130897593,
+          "p90_deg": 25.4870149777998,
+          "pct_lt_1deg": 29.638250412181165,
+          "pct_lt_2deg": 39.80215304044224,
+          "pct_lt_5deg": 50.88740180389875,
+          "shape_median_deg_median": 6.336066012960687,
+          "shape_median_deg_mean": 6.574365162120747,
+          "num_shapes_with_matched_pairs": 126,
+          "median_dist_rel": 0.00022450098427810808,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.2463026395325408,
+          "micro_set_f1_ang_2deg": 0.3307676808382027,
+          "micro_set_f1_geom_1deg": 0.2463026395325408,
+          "micro_set_f1_geom_2deg": 0.3307676808382027
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.17909560815066772,
+            "std": 0.013027936401093579,
+            "min": 0.16201089695137313,
+            "max": 0.1953410808767952
+          },
+          "exact_match_rate": {
+            "mean": 0.06746031746031746,
+            "std": 0.02244783432338246,
+            "min": 0.031746031746031744,
+            "max": 0.09523809523809523
+          },
+          "fp_per_shape": {
+            "mean": 2.490079365079365,
+            "std": 0.10232072970828106,
+            "min": 2.3253968253968256,
+            "max": 2.6587301587301586
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.24026431405895693,
+            "std": 0.007817711747293189,
+            "min": 0.2240937578735198,
+            "max": 0.24938177122700933
+          },
+          "exact_match_rate": {
+            "mean": 0.11309523809523808,
+            "std": 0.005611958580845614,
+            "min": 0.10317460317460317,
+            "max": 0.11904761904761904
+          },
+          "fp_per_shape": {
+            "mean": 2.113095238095238,
+            "std": 0.07842412725289166,
+            "min": 1.9841269841269842,
+            "max": 2.2142857142857144
+          }
+        }
+      }
+    },
+    "mouth_curve": {
+      "n_shapes": 128,
+      "count_stability": {
+        "mean_k_pred": 2.5,
+        "mean_within_shape_std_k": 0.0,
+        "exact_k_constant_rate": 1.0,
+        "k_match_identity_rate": 1.0,
+        "mean_abs_k_diff_vs_identity": 0.0,
+        "k_match_gt_rate": 1.0,
+        "k_match_gt_all_rot_rate": 1.0
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 896,
+          "num_matched_plane_pairs": 2240,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.3192946140401821,
+          "mean_deg": 0.3469588010217679,
+          "p25_deg": 0.19599111039682682,
+          "p75_deg": 0.4584491706793272,
+          "p90_deg": 0.6107603734135069,
+          "pct_lt_1deg": 99.28571428571429,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.3217782888298921,
+          "shape_median_deg_mean": 0.34492847994904474,
+          "num_shapes_with_matched_pairs": 128,
+          "median_dist_rel": 0.00013353171136105398,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9928571428571429,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9928571428571429,
+          "micro_set_f1_geom_2deg": 1.0
+        },
+        "all_pairs": {
+          "num_pairs": 3584,
+          "num_matched_plane_pairs": 8960,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 1.0,
+          "mean_abs_count_diff": 0.0,
+          "median_deg": 0.3167885631116139,
+          "mean_deg": 0.34420994922101084,
+          "p25_deg": 0.19823146937555552,
+          "p75_deg": 0.45322805538943667,
+          "p90_deg": 0.6033797688155704,
+          "pct_lt_1deg": 99.50892857142857,
+          "pct_lt_2deg": 100.0,
+          "pct_lt_5deg": 100.0,
+          "shape_median_deg_median": 0.3227905758589051,
+          "shape_median_deg_mean": 0.33612698013244424,
+          "num_shapes_with_matched_pairs": 128,
+          "median_dist_rel": 0.00013865035895790803,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.9950892857142857,
+          "micro_set_f1_ang_2deg": 1.0,
+          "micro_set_f1_geom_1deg": 0.9950892857142857,
+          "micro_set_f1_geom_2deg": 1.0
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.9944661458333333,
+            "std": 0.004088032175564718,
+            "min": 0.9893663194444444,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 0.990234375,
+            "std": 0.006925041097093112,
+            "min": 0.984375,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.009765625,
+            "std": 0.006925041097093112,
+            "min": 0.0,
+            "max": 0.015625
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "exact_match_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fp_per_shape": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "square": {
+      "n_shapes": 122,
+      "count_stability": {
+        "mean_k_pred": 4.479508196721311,
+        "mean_within_shape_std_k": 0.07534744389692719,
+        "exact_k_constant_rate": 0.819672131147541,
+        "k_match_identity_rate": 0.9531615925058547,
+        "mean_abs_k_diff_vs_identity": 0.07259953161592506,
+        "k_match_gt_rate": 0.9774590163934426,
+        "k_match_gt_all_rot_rate": 0.819672131147541
+      },
+      "rotational_stability": {
+        "vs_identity": {
+          "num_pairs": 854,
+          "num_matched_plane_pairs": 3808,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9531615925058547,
+          "mean_abs_count_diff": 0.07259953161592506,
+          "median_deg": 0.6637192460867545,
+          "mean_deg": 0.7974942849532396,
+          "p25_deg": 0.411608420707042,
+          "p75_deg": 1.0171375438265173,
+          "p90_deg": 1.4122395256312565,
+          "pct_lt_1deg": 74.3172268907563,
+          "pct_lt_2deg": 96.92752100840336,
+          "pct_lt_5deg": 99.76365546218487,
+          "shape_median_deg_median": 0.6706266702552048,
+          "shape_median_deg_mean": 0.7163785149648124,
+          "num_shapes_with_matched_pairs": 122,
+          "median_dist_rel": 0.00012620535677785913,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.7371711383172701,
+          "micro_set_f1_ang_2deg": 0.9614482938265173,
+          "micro_set_f1_geom_1deg": 0.7371711383172701,
+          "micro_set_f1_geom_2deg": 0.9614482938265173
+        },
+        "all_pairs": {
+          "num_pairs": 3416,
+          "num_matched_plane_pairs": 15211,
+          "both_empty_pairs": 0,
+          "one_empty_pairs": 0,
+          "matched_pair_coverage_rate": 1.0,
+          "exact_count_match_rate": 0.9549180327868853,
+          "mean_abs_count_diff": 0.05327868852459016,
+          "median_deg": 0.6651611495908424,
+          "mean_deg": 0.796748460538174,
+          "p25_deg": 0.41155893469331717,
+          "p75_deg": 0.999946612500233,
+          "p90_deg": 1.4270866745186361,
+          "pct_lt_1deg": 75.00493064229833,
+          "pct_lt_2deg": 96.5551245808954,
+          "pct_lt_5deg": 99.63841956478863,
+          "shape_median_deg_median": 0.6763042952785969,
+          "shape_median_deg_mean": 0.6918342071519271,
+          "num_shapes_with_matched_pairs": 122,
+          "median_dist_rel": 0.00013042393748934482,
+          "pct_dist_rel_lt_eps": 100.0,
+          "micro_set_f1_ang_1deg": 0.7455888119200105,
+          "micro_set_f1_ang_2deg": 0.9598091752712063,
+          "micro_set_f1_geom_1deg": 0.7455888119200105,
+          "micro_set_f1_geom_2deg": 0.9598091752712063
+        }
+      },
+      "accuracy_vs_gt": {
+        "at_1deg": {
+          "mAP_standard": {
+            "mean": 0.8403816598360656,
+            "std": 0.02031316404801813,
+            "min": 0.8149931693989071,
+            "max": 0.8670969945355191
+          },
+          "exact_match_rate": {
+            "mean": 0.6424180327868853,
+            "std": 0.036112780474221284,
+            "min": 0.6065573770491803,
+            "max": 0.6885245901639344
+          },
+          "fp_per_shape": {
+            "mean": 0.5399590163934426,
+            "std": 0.09205359608695166,
+            "min": 0.4180327868852459,
+            "max": 0.6639344262295082
+          }
+        },
+        "at_3deg": {
+          "mAP_standard": {
+            "mean": 0.990068306010929,
+            "std": 0.0044985748217043825,
+            "min": 0.9843032786885245,
+            "max": 0.9951161202185792
+          },
+          "exact_match_rate": {
+            "mean": 0.9682377049180327,
+            "std": 0.014154821315850786,
+            "min": 0.9426229508196722,
+            "max": 0.9836065573770492
+          },
+          "fp_per_shape": {
+            "mean": 0.032786885245901634,
+            "std": 0.025920308689904747,
+            "min": 0.0,
+            "max": 0.07377049180327869
+          }
+        }
+      }
+    }
+  },
+  "criteria_i12": {
+    "equivariant_threshold_median_deg": 1.0,
+    "equivariant_threshold_pct_lt_2deg": 90.0,
+    "non_equivariant_threshold_median_deg": 5.0,
+    "vs_identity_median_deg": 0.5199455382638294,
+    "vs_identity_pct_lt_2deg": 88.9463380352392,
+    "all_pairs_median_deg": 0.5193052397949973,
+    "all_pairs_pct_lt_2deg": 88.80906327714838,
+    "meets_equivariant_vs_identity": false,
+    "meets_equivariant_all_pairs": false,
+    "meets_non_equivariant_vs_identity": false,
+    "meets_non_equivariant_all_pairs": false
+  }
+}
