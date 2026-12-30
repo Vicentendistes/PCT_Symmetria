@@ -62,11 +62,25 @@ def locate_checkpoints(logs_root: Path) -> dict[str, str]:
     with (TRAINING / "checkpoint_backup_manifest.csv").open("r", encoding="utf-8", newline="") as fh:
         found = {r["sha256"]: r["path"].replace("\\", "/") for r in csv.DictReader(fh)}
     known = set(found.values())
-    runs = [*logs_root.glob("paper_*/*/seed_*/checkpoints/best.ckpt"), *logs_root.glob("relela/*/*/checkpoints/best-*.ckpt")]
+    runs = [
+        *logs_root.glob("paper_*/*/seed_*/checkpoints/best.ckpt"),
+        *logs_root.glob("paper_*/*/*/seed_*/checkpoints/best.ckpt"),
+        *logs_root.glob("relela/*/*/checkpoints/best-*.ckpt"),
+    ]
     for ckpt in sorted(runs):
         rel = ckpt.relative_to(logs_root).as_posix()
         if rel not in known:
             found[file_sha256(ckpt)] = rel
+    alt_root = logs_root.parent / "resultados_entrenamiento"
+    if alt_root.is_dir():
+        alt_runs = [
+            *alt_root.glob("paper_*/*/seed_*/checkpoints/best.ckpt"),
+            *alt_root.glob("paper_*/*/*/seed_*/checkpoints/best.ckpt"),
+        ]
+        for ckpt in sorted(alt_runs):
+            rel = ckpt.relative_to(alt_root).as_posix()
+            if rel not in known:
+                found[file_sha256(ckpt)] = rel
     return found
 
 

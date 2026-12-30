@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0",
+  "single_forward": true,
+  "variants": [
+    "none",
+    "dbscan_mean"
+  ],
+  "headline": {
+    "none": {
+      "all_mAP_standard": 0.409571,
+      "filtered_mAP_standard": 0.409571,
+      "filtered_exact_match_rate": 0.0,
+      "filtered_fp_per_shape": 13.341176,
+      "summary_json": "C:\\Users\\vicho\\Escritorio\\Tesis II\\wt-auditoria\\resultados_evaluacion\\paper\\t1_4_l14_global_shapenet_ft\\fold_1\\seed_17\\shapenet_fold1_valid\\none\\summary.json"
+    },
+    "dbscan_mean": {
+      "all_mAP_standard": 0.341503,
+      "filtered_mAP_standard": 0.341503,
+      "filtered_exact_match_rate": 0.023529,
+      "filtered_fp_per_shape": 2.647059,
+      "summary_json": "C:\\Users\\vicho\\Escritorio\\Tesis II\\wt-auditoria\\resultados_evaluacion\\paper\\t1_4_l14_global_shapenet_ft\\fold_1\\seed_17\\shapenet_fold1_valid\\dbscan_mean\\summary.json"
+    }
+  }
+}

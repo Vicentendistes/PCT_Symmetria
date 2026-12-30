@@ -1,0 +1,50 @@
+{
+  "exp_id": "T1_4_l14_global_shapenet_ft_fold2",
+  "seed": 13,
+  "hostname": "ventress",
+  "gpu_index": 0,
+  "run_id": "T1_4_l14_global_shapenet_ft_fold2/seed_13",
+  "schema_version": 1,
+  "git_commit": "13aab4fa5c82",
+  "git_dirty": false,
+  "gpu_name": "NVIDIA GeForce RTX 2080 SUPER",
+  "num_params": 10121476,
+  "dataset_name": "ShapeNet_Symmetry_850-folds/fold_2",
+  "resumed_from": null,
+  "init_from_checkpoint": "/home/vimunoz/scratch/paper_runs/T2_pct_mha_l14_global_head_hard100k/seed_13/checkpoints/best.ckpt",
+  "precision": "16-mixed",
+  "init_checkpoint_sha256": "5e06b4ca84c2857868ec41db52bb7f1861f9861eed20814d8888759c3caa07e2",
+  "init_checkpoint_epoch": 196,
+  "init_checkpoint_global_step": 215518,
+  "init_checkpoint_val_loss": 0.006246087606996298,
+  "init_checkpoint_source_run": "T2_pct_mha_l14_global_head_hard100k/seed_13",
+  "init_checkpoint_source_protocol": "encoder_type=PCT_MHA; num_oa_layers=14; w_rsd=0.3; use_conf_logits=True; head_type=global; cent_mode=plane; encoder_pooling=weighted; precision=16-mixed",
+  "launched_by": "agent",
+  "start_utc": "2026-12-30T07:30:00Z",
+  "end_utc": "2026-12-30T07:38:45Z",
+  "total_wall_sec": 525.5,
+  "hub_synced": false,
+  "hub_target": null,
+  "env": {
+    "python": "3.10.22",
+    "torch": "2.5.1+cu121",
+    "cuda": "12.1",
+    "cudnn": 90100,
+    "lightning": "2.1.2",
+    "numpy": "2.2.6"
+  },
+  "dataset_fingerprint": {
+    "test.h5": {
+      "size": 4003040,
+      "sha256": "cdeef168a298619c8af36311dfb18df676bd21192227ddc86428769a19ca62c2"
+    },
+    "train.h5": {
+      "size": 6816664,
+      "sha256": "37a732bd165dedcae40c760eceadff7e4c5a958e9787398516aa51d46e2d0975"
+    },
+    "valid.h5": {
+      "size": 1208976,
+      "sha256": "b105c469c108147d59b058c9f17340b9e9c337d98f33dfada6dce196e4e88b0b"
+    }
+  }
+}

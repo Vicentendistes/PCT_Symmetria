@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `91e444c4a3383f28`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `c74d63349b77ef46`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -82,9 +82,11 @@ n = 8877 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | `E20` tesis, sin ajuste | 1/1 | s13 0.216 | 0.216 | s13 0.506 | 0.506 | 0.128 | 0.081 | 0.1 | 4.02 | 0.216 |
 | `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.215 · s17 0.183 · s29 0.184 · s42 0.151 | 0.183 ± 0.026 | s13 0.479 · s17 0.471 · s29 0.440 · s42 0.374 | 0.441 ± 0.048 | 0.117 | 0.076 | 0.1 | 3.56 | 0.183 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.312 · s17 0.289 · s29 0.305 | 0.302 ± 0.012 | s13 0.679 · s17 0.648 · s29 0.658 | 0.662 ± 0.016 | 0.174 | 0.113 | 0.3 | 3.64 | 0.302 |
+| `L14-global` + ajuste en ShapeNet (`DBSCAN+mean ms=1`) | 3/3 | s13 0.379 · s17 0.365 · s29 0.388 | 0.377 ± 0.012 | s13 0.723 · s17 0.714 · s29 0.696 | 0.711 ± 0.014 | 0.253 | 0.175 | 1.0 | 2.58 | 0.377 |
+| `L14-global` + ajuste en ShapeNet (`none`) | 3/3 | s13 0.427 · s17 0.416 · s29 0.394 | 0.412 ± 0.017 | s13 0.690 · s17 0.690 · s29 0.640 | 0.673 ± 0.029 | 0.116 | 0.063 | 0.0 | 12.66 | 0.412 |
 | Desde cero en ShapeNet | 3/3 | s13 0.004 · s17 0.004 · s29 0.003 | 0.004 ± 0.000 | s13 0.024 · s17 0.037 · s29 0.027 | 0.029 ± 0.007 | 0.001 | 0.000 | 0.0 | 24.21 | 0.004 |
 
-n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo `E20` sin ajuste es un solo checkpoint. En `L14-global` FT (inicialización pareada s13/17/29), `fold_k/valid.h5` da `none` 0.401 vs `DBSCAN+mean ms=1` 0.386 a 1° (5/9 vs 4/9) pero `DBSCAN+mean ms=1` gana 9/9 a 3° (0.726 vs 0.680), en F1 (0.263 vs 0.117) y en FP/fig (2.52 vs 12.62); se reportan ambos.
 
 ## ScanObject sin fondo
 
@@ -93,9 +95,11 @@ n = 850 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | `E20` tesis, sin ajuste | 1/1 | s13 0.035 | 0.035 | s13 0.111 | 0.111 | s13 0.151 | 0.151 | 0.053 | 0.034 | 0.0 | 5.28 | 0.111 |
 | `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.026 · s17 0.022 · s29 0.015 · s42 0.015 | 0.020 ± 0.006 | s13 0.131 · s17 0.131 · s29 0.089 · s42 0.078 | 0.107 ± 0.028 | s13 0.159 · s17 0.175 · s29 0.123 · s42 0.147 | 0.151 ± 0.022 | 0.060 | 0.041 | 0.3 | 4.09 | 0.107 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.066 · s17 0.035 · s29 0.048 | 0.050 ± 0.015 | s13 0.179 · s17 0.164 · s29 0.178 | 0.174 ± 0.008 | s13 0.244 · s17 0.231 · s29 0.236 | 0.237 ± 0.006 | 0.074 | 0.047 | 0.2 | 5.43 | 0.174 |
+| `L14-global` + ajuste en ShapeNet (`DBSCAN+mean ms=1`) | 3/3 | s13 0.045 · s17 0.052 · s29 0.057 | 0.051 ± 0.006 | s13 0.175 · s17 0.172 · s29 0.187 | 0.178 ± 0.008 | s13 0.256 · s17 0.254 · s29 0.253 | 0.254 ± 0.002 | 0.092 | 0.061 | 0.4 | 4.17 | 0.178 |
+| `L14-global` + ajuste en ShapeNet (`none`) | 3/3 | s13 0.073 · s17 0.068 · s29 0.069 | 0.070 ± 0.003 | s13 0.195 · s17 0.226 · s29 0.209 | 0.210 ± 0.015 | s13 0.260 · s17 0.292 · s29 0.268 | 0.273 ± 0.017 | 0.057 | 0.032 | 0.0 | 13.29 | 0.210 |
 | Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.001 ± 0.001 | s13 0.006 · s17 0.008 · s29 0.009 | 0.008 ± 0.001 | s13 0.015 · s17 0.021 · s29 0.021 | 0.019 ± 0.003 | 0.002 | 0.001 | 0.0 | 25.85 | 0.008 |
 
-n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo `E20` sin ajuste es un solo checkpoint. En `L14-global` FT (inicialización pareada s13/17/29), `fold_k/valid.h5` da `none` 0.401 vs `DBSCAN+mean ms=1` 0.386 a 1° (5/9 vs 4/9) pero `DBSCAN+mean ms=1` gana 9/9 a 3° (0.726 vs 0.680), en F1 (0.263 vs 0.117) y en FP/fig (2.52 vs 12.62); se reportan ambos.
 
 ## ScanObject con fondo
 
@@ -104,9 +108,11 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | `E20` tesis, sin ajuste | 1/1 | s13 0.009 | 0.009 | s13 0.050 | 0.050 | s13 0.093 | 0.093 | 0.035 | 0.022 | 0.0 | 5.00 | 0.050 |
 | `L14-global`, sin ajuste (`DBSCAN+mean ms=1`) | 4/4 | s13 0.023 · s17 0.023 · s29 0.015 · s42 0.005 | 0.016 ± 0.009 | s13 0.094 · s17 0.102 · s29 0.071 · s42 0.068 | 0.083 ± 0.017 | s13 0.143 · s17 0.134 · s29 0.093 · s42 0.122 | 0.123 ± 0.022 | 0.053 | 0.035 | 0.1 | 4.55 | 0.083 |
 | `E20` tesis + ajuste en ShapeNet | 3/3 | s13 0.024 · s17 0.022 · s29 0.019 | 0.022 ± 0.002 | s13 0.110 · s17 0.103 · s29 0.099 | 0.104 ± 0.005 | s13 0.156 · s17 0.157 · s29 0.152 | 0.155 ± 0.002 | 0.055 | 0.035 | 0.0 | 5.02 | 0.104 |
+| `L14-global` + ajuste en ShapeNet (`DBSCAN+mean ms=1`) | 3/3 | s13 0.039 · s17 0.028 · s29 0.028 | 0.031 ± 0.006 | s13 0.149 · s17 0.141 · s29 0.119 | 0.136 ± 0.016 | s13 0.205 · s17 0.221 · s29 0.172 | 0.200 ± 0.025 | 0.075 | 0.049 | 0.4 | 4.33 | 0.136 |
+| `L14-global` + ajuste en ShapeNet (`none`) | 3/3 | s13 0.059 · s17 0.032 · s29 0.038 | 0.043 ± 0.014 | s13 0.169 · s17 0.156 · s29 0.128 | 0.151 ± 0.021 | s13 0.227 · s17 0.228 · s29 0.189 | 0.215 ± 0.022 | 0.046 | 0.025 | 0.0 | 14.31 | 0.151 |
 | Desde cero en ShapeNet | 3/3 | s13 0.000 · s17 0.000 · s29 0.001 | 0.000 ± 0.000 | s13 0.001 · s17 0.007 · s29 0.004 | 0.004 ± 0.003 | s13 0.005 · s17 0.016 · s29 0.015 | 0.012 ± 0.006 | 0.002 | 0.001 | 0.0 | 25.98 | 0.004 |
 
-n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint.
+n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semilla es la media de los 3 folds. El modelo `E20` sin ajuste es un solo checkpoint. En `L14-global` FT (inicialización pareada s13/17/29), `fold_k/valid.h5` da `none` 0.401 vs `DBSCAN+mean ms=1` 0.386 a 1° (5/9 vs 4/9) pero `DBSCAN+mean ms=1` gana 9/9 a 3° (0.726 vs 0.680), en F1 (0.263 vs 0.117) y en FP/fig (2.52 vs 12.62); se reportan ambos.
 
 ## Baselines externos e híbrido (calibrados en valid.h5), Symmetria Hard-100k, test
 

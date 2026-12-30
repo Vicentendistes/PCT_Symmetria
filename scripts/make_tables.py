@@ -153,7 +153,12 @@ def _external_baselines(split_tag: str) -> tuple[Model, ...]:
     )
 
 
-def _transfer(suffix: str, zero_shot_run: str, l14g_zs_run: str | None = None) -> tuple[Model, ...]:
+def _transfer(
+    suffix: str,
+    zero_shot_run: str,
+    l14g_zs_run: str | None = None,
+    l14g_ft_tag: str | None = None,
+) -> tuple[Model, ...]:
     pct = dict(encoder="PCT_MHA", head="dense", w_rsd=0.3, blocks=14)
     out = [
         Model("`E20` tesis, sin ajuste", "Zero-shot (E20 thesis)", zero_shot_run, (13,), protocol="tesis", **pct),
@@ -176,13 +181,41 @@ def _transfer(suffix: str, zero_shot_run: str, l14g_zs_run: str | None = None) -
     out += [
         Model(
             "`E20` tesis + ajuste en ShapeNet",
-            "Fine-tuned on ShapeNet",
+            "Fine-tuned on ShapeNet (E20 thesis)",
             "E20_shapenet_ft_fold{f}_s{s}_" + suffix,
             SEEDS3,
             protocol="paper_finetune",
             first_seed_run="E20_shapenet_ft_fold{f}_" + suffix,
             **pct,
         ),
+    ]
+    if l14g_ft_tag is not None:
+        out += [
+            Model(
+                "`L14-global` + ajuste en ShapeNet (`DBSCAN+mean ms=1`)",
+                "Fine-tuned on ShapeNet (L14-global, DBSCAN+mean ms=1)",
+                f"T1_4_L14G_FT_f{{f}}_s{{s}}_{l14g_ft_tag}__dbscan_mean",
+                SEEDS3,
+                encoder="PCT_MHA",
+                head="global",
+                w_rsd=0.3,
+                blocks=14,
+                protocol="paper",
+                post=DBSCAN_MS1,
+            ),
+            Model(
+                "`L14-global` + ajuste en ShapeNet (`none`)",
+                "Fine-tuned on ShapeNet (L14-global, none)",
+                f"T1_4_L14G_FT_f{{f}}_s{{s}}_{l14g_ft_tag}__none",
+                SEEDS3,
+                encoder="PCT_MHA",
+                head="global",
+                w_rsd=0.3,
+                blocks=14,
+                protocol="paper",
+            ),
+        ]
+    out.append(
         Model(
             "Desde cero en ShapeNet",
             "From scratch on ShapeNet",
@@ -190,8 +223,8 @@ def _transfer(suffix: str, zero_shot_run: str, l14g_zs_run: str | None = None) -
             SEEDS3,
             first_seed_run="E20_shapenet_scratch_fold{f}_" + suffix,
             **pct,
-        ),
-    ]
+        )
+    )
     return tuple(out)
 
 
@@ -215,7 +248,11 @@ def _both_modes(
 
 HARD = "Symmetria-Hard-100k-preproc"
 FOLDS = (0, 1, 2)
-FOLD_NOTE = "Cada semilla es la media de los 3 folds. El modelo sin ajuste es un solo checkpoint."
+FOLD_NOTE = (
+    "Cada semilla es la media de los 3 folds. El modelo `E20` sin ajuste es un solo checkpoint. "
+    "En `L14-global` FT (inicialización pareada s13/17/29), `fold_k/valid.h5` da `none` 0.401 vs `DBSCAN+mean ms=1` 0.386 a 1° "
+    "(5/9 vs 4/9) pero `DBSCAN+mean ms=1` gana 9/9 a 3° (0.726 vs 0.680), en F1 (0.263 vs 0.117) y en FP/fig (2.52 vs 12.62); se reportan ambos."
+)
 TABLES = (
     Table("hard", "Symmetria Hard-100k, test", "Symmetria Hard-100k test", HARD, (PNG, PND, E14, E19, E16, E20)),
     Table(
@@ -283,7 +320,7 @@ TABLES = (
         "ShapeNet-850, test de 3 folds",
         "ShapeNet-850, 3-fold test",
         "ShapeNet_Symmetry_850-folds/fold_{f}",
-        _transfer("shapenet_fold{f}_test_1deg", "E20_zeroshot_fold{f}_shapenet_fold{f}_test_1deg", "L14G_s{s}_zeroshot_shapenet_fold{f}_dbscan_ms1"),
+        _transfer("shapenet_fold{f}_test_1deg", "E20_zeroshot_fold{f}_shapenet_fold{f}_test_1deg", "L14G_s{s}_zeroshot_shapenet_fold{f}_dbscan_ms1", "shapenet"),
         folds=FOLDS,
         note=FOLD_NOTE,
     ),
@@ -292,7 +329,7 @@ TABLES = (
         "ScanObject sin fondo",
         "ScanObject, object only",
         "ScanObject_Symmetry_Final-preproc_scanobject",
-        _transfer("scanobject_objonly_1deg", "E20_scanobject_objonly_mean_1deg", "L14G_s{s}_zeroshot_scanobject_objonly_dbscan_ms1"),
+        _transfer("scanobject_objonly_1deg", "E20_scanobject_objonly_mean_1deg", "L14G_s{s}_zeroshot_scanobject_objonly_dbscan_ms1", "scanobj"),
         degrees=(1, 3, 5),
         detail=3,
         folds=FOLDS,
@@ -304,7 +341,7 @@ TABLES = (
         "ScanObject con fondo",
         "ScanObject, with background",
         "ScanObject_Symmetry_Final-preproc_scanobject_bg",
-        _transfer("scanobject_withbg_1deg", "E20_scanobject_withbg_mean_1deg", "L14G_s{s}_zeroshot_scanobject_withbg_dbscan_ms1"),
+        _transfer("scanobject_withbg_1deg", "E20_scanobject_withbg_mean_1deg", "L14G_s{s}_zeroshot_scanobject_withbg_dbscan_ms1", "scanobj_bg"),
         degrees=(1, 3, 5),
         detail=3,
         folds=FOLDS,
