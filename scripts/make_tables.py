@@ -324,8 +324,11 @@ TABLES = (
             _ext("`L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo", "L14-global (14 blocks, global, RSD 0.3) + reflective ICP", "BASE_icp_L14G_s{s}_hard_test_1deg", "reflective_icp", SEEDS4, "external_hybrid"),
             _ext("`L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1)", "L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best F1)", "BASE_hybrid_L14G_s{s}_best_f1_hard_test_1deg", "hybrid_best_f1", SEEDS4, "external_hybrid"),
             _ext("`L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP)", "L14-global (14 blocks, global, RSD 0.3) + Hybrid (valid-cal, best mAP)", "BASE_hybrid_L14G_s{s}_best_map_hard_test_1deg", "hybrid_best_map", SEEDS4, "external_hybrid"),
+            _ext("`L14-query` (14 blq, query, RSD 0.3) + ICP reflexivo", "L14-query (14 blocks, query, RSD 0.3) + reflective ICP", "L14Q_s{s}_icp_1deg", "reflective_icp", (13,), "external_hybrid"),
+            _ext("`L14-query` (14 blq, query, RSD 0.3) + Híbrido (`L14G valid`, best F1)", "L14-query (14 blocks, query, RSD 0.3) + Hybrid (L14G valid, best F1)", "L14Q_s{s}_hybrid_l14g_frozen_best_f1_1deg", "hybrid_best_f1", (13,), "external_hybrid"),
+            _ext("`L14-query` (14 blq, query, RSD 0.3) + Híbrido (`L14G valid`, best mAP)", "L14-query (14 blocks, query, RSD 0.3) + Hybrid (L14G valid, best mAP)", "L14Q_s{s}_hybrid_l14g_frozen_best_map_1deg", "hybrid_best_map", (13,), "external_hybrid"),
         ),
-        note="Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.",
+        note="Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). En `L14-query` s13 (1/1 semilla), el híbrido aplica los parámetros congelados de `L14-global` (`δ=0.05, τ=0.6` y `δ=0.15, τ=1.2`); calibrado en el `valid.h5` propio de `L14-query` (`δ=0.1, τ=0.55`) obtiene `best F1` 0.905@1° / 0.945@3° (F1 0.931, Ex 78.9 %, FP 0.12). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.",
     ),
     Table(
         "shapenet_baselines",

@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `75898dbe2fe5b32c`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `91e444c4a3383f28`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -126,8 +126,11 @@ n = 229 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Cada semill
 | `L14-global` (14 blq, global, RSD 0.3) + ICP reflexivo | 4/4 | s13 0.798 · s17 0.800 · s29 0.792 · s42 0.785 | 0.794 ± 0.006 | s13 0.837 · s17 0.835 · s29 0.834 · s42 0.829 | 0.833 ± 0.003 | 0.755 | 0.852 | 69.8 | 0.45 | 0.836 |
 | `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best F1) | 4/4 | s13 0.930 · s17 0.932 · s29 0.927 · s42 0.927 | 0.929 ± 0.002 | s13 0.956 · s17 0.955 · s29 0.956 · s42 0.955 | 0.955 ± 0.000 | 0.934 | 0.944 | 76.4 | 0.21 | 0.793 |
 | `L14-global` (14 blq, global, RSD 0.3) + Híbrido (`valid-cal`, best mAP) | 4/4 | s13 0.941 · s17 0.943 · s29 0.938 · s42 0.934 | 0.939 ± 0.004 | s13 0.977 · s17 0.977 · s29 0.975 · s42 0.973 | 0.975 ± 0.002 | 0.597 | 0.437 | 11.7 | 4.60 | 0.800 |
+| `L14-query` (14 blq, query, RSD 0.3) + ICP reflexivo | 1/1 | s13 0.829 | 0.829 | s13 0.885 | 0.885 | 0.821 | 0.928 | 68.3 | 0.22 | 0.863 |
+| `L14-query` (14 blq, query, RSD 0.3) + Híbrido (`L14G valid`, best F1) | 1/1 | s13 0.915 | 0.915 | s13 0.956 | 0.956 | 0.928 | 0.937 | 74.7 | 0.24 | 0.781 |
+| `L14-query` (14 blq, query, RSD 0.3) + Híbrido (`L14G valid`, best mAP) | 1/1 | s13 0.921 | 0.921 | s13 0.973 | 0.973 | 0.598 | 0.441 | 12.2 | 4.46 | 0.785 |
 
-n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.
+n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye). Todos los umbrales de `valid-cal` e híbrido fueron congelados estrictamente en `Symmetria-Hard-100k/valid.h5` (n = 19.998, cero fuga de test; ver `baselines_external/*/*_valid_frozen.json`). En `L14-query` s13 (1/1 semilla), el híbrido aplica los parámetros congelados de `L14-global` (`δ=0.05, τ=0.6` y `δ=0.15, τ=1.2`); calibrado en el `valid.h5` propio de `L14-query` (`δ=0.1, τ=0.55`) obtiene `best F1` 0.905@1° / 0.945@3° (F1 0.931, Ex 78.9 %, FP 0.12). `FAST` fijado en `yishailavi11/propose_and_verify@0b1dbaa7`.
 
 ## Baselines externos en ShapeNet-850 completo
 
