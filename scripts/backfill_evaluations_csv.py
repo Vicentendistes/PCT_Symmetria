@@ -91,6 +91,10 @@ def thesis_complete(run_dir: Path) -> bool:
 
 def describe_checkpoint(rel_path: str, logs_root: Path) -> dict[str, Any]:
     ckpt = logs_root / rel_path
+    if not ckpt.is_file():
+        alt = logs_root.parent / "resultados_entrenamiento" / rel_path
+        if alt.is_file():
+            ckpt = alt
     info = checkpoint_provenance(ckpt)
     parts = Path(rel_path).parts
     if parts[0].startswith("paper_"):

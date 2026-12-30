@@ -1,7 +1,7 @@
 # Tablas del paper
 
 Generadas por `scripts/make_tables.py`. No editar a mano.
-Fuente: `evaluations.csv`, SHA-256 (saltos LF) `3cf590f2c73165ef`.
+Fuente: `evaluations.csv`, SHA-256 (saltos LF) `75898dbe2fe5b32c`.
 
 Densas: DBSCAN + mean. Globales: sin agrupar (la tabla de robustez agrega el modo elegido en valid). Confianza > 0.9, distancia 1 % de la diagonal, mAP estándar, media ± desviación muestral entre semillas.
 
@@ -28,7 +28,7 @@ n = 7978 figuras (sin `cylinder` ni `revolution`; `All` las incluye).
 | `L14-query` (14 blq, cabeza query, RSD 0.3) | 1/1 | s13 0.513 | 0.513 | s13 0.710 | 0.710 | 0.276 | 0.175 | 0.0 | 11.71 | 0.610 |
 | `E16 + warmup5` (14 blq, RSD 0.1, 5 ép de warmup) | 2/2 | s13 0.594 · s17 0.549 | 0.571 ± 0.032 | s13 0.822 · s17 0.811 | 0.817 ± 0.007 | 0.536 | 0.587 | 41.9 | 1.31 | 0.656 |
 | `E20 + warmup5` (14 blq, RSD 0.3, 5 ép de warmup) | 2/2 | s17 0.646 · s42 0.652 | 0.649 ± 0.004 | s17 0.825 · s42 0.829 | 0.827 ± 0.003 | 0.595 | 0.655 | 52.1 | 1.08 | 0.719 |
-| `E21 sin SO(3)` (14 blq, RSD 0.3, sin rotación SO(3)) | 1/1 | s13 0.497 | 0.497 | s13 0.789 | 0.789 | 0.483 | 0.517 | 36.9 | 1.61 | 0.596 |
+| `E21 sin SO(3)` (14 blq, RSD 0.3, sin rotación SO(3)) | 2/2 | s13 0.497 · s29 0.462 | 0.480 ± 0.025 | s13 0.789 · s29 0.757 | 0.773 ± 0.023 | 0.469 | 0.495 | 35.2 | 1.73 | 0.581 |
 | `PND` 10,5 M (ancho ×4.9, RSD 0.3) | 1/1 | s13 0.115 | 0.115 | s13 0.308 | 0.308 | 0.110 | 0.093 | 0.2 | 4.98 | 0.284 |
 | `PND` + pooling ponderado | 1/1 | s13 0.077 | 0.077 | s13 0.194 | 0.194 | 0.080 | 0.068 | 0.1 | 5.08 | 0.252 |
 | `PNG` + pooling ponderado | 1/1 | s13 0.090 | 0.090 | s13 0.216 | 0.216 | 0.079 | 0.057 | 0.1 | 8.01 | 0.267 |
