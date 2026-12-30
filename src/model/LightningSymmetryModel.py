@@ -93,6 +93,7 @@ class LightningSymmetryModel(lightning.LightningModule):
         mha_residual_scale: float = 1.0,
         mha_ffn_ratio: int = 4,
         mha_use_sdpa: bool = True,
+        mha_use_offset: bool = True,
         use_conf_logits: bool = False,
         head_type: str = "dense",
         pointnet_use_input_tnet: bool = False,
@@ -102,6 +103,7 @@ class LightningSymmetryModel(lightning.LightningModule):
         query_head_layers: int = 2,
         query_head_dropout: float = 0.0,
         encoder_pooling: str | None = None,
+        encoder_kwargs: dict[str, Any] | None = None,
         fused_optimizer: bool = True,
         compile_model: bool = False,
         debug_nan_grads: bool = False,
@@ -141,6 +143,7 @@ class LightningSymmetryModel(lightning.LightningModule):
             mha_residual_scale=mha_residual_scale,
             mha_ffn_ratio=mha_ffn_ratio,
             mha_use_sdpa=mha_use_sdpa,
+            mha_use_offset=mha_use_offset,
             use_conf_logits=use_conf_logits,
             head_type=head_type,
             pointnet_use_input_tnet=pointnet_use_input_tnet,
@@ -150,6 +153,7 @@ class LightningSymmetryModel(lightning.LightningModule):
             query_head_layers=query_head_layers,
             query_head_dropout=query_head_dropout,
             encoder_pooling=encoder_pooling,
+            encoder_kwargs=encoder_kwargs,
         )
         # Record the *effective* pooling (never None) so every new checkpoint states it.
         self.hparams["encoder_pooling"] = self.net.encoder_pooling

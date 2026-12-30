@@ -26,7 +26,9 @@ SINGLE_DIFF = {
     (L14_01, L14_0): {"model.w_rsd"},
     (L14_01, L6): {"model.num_oa_layers"},
     (L6, ABL + "pct_mha_l6_global_head"): {"model.head_type"},
+    (ABL + "pct_mha_l6_global_head", ABL + "pct_mha_l6_global_no_offset"): {"model.mha_use_offset"},
     (L14_03, ABL + "pct_mha_l14_global_head"): {"model.head_type"},
+    (FT + "ft", "finetune/l14_global_shapenet_ft"): {"model.head_type"},
     (L6, ABL + "pct_mha_l6_no_ffn"): {"model.mha_ffn_ratio"},
     (L14_03, ABL + "pct_mha_l14_rsd03_no_rot"): {"model.gpu_random_rotation"},
     (PND, ABL + "pointnet_dense_param_matched"): {"model.pointnet_width_scale"},
@@ -49,6 +51,20 @@ ONE_FACTOR_SEVERAL_KEYS = {
     },
     # Without lr_schedule_epochs the cosine already spans the 200 epochs (see e16_ctrl).
     (L14_03, DIAG + "e20_warmup5"): {"model.warmup_epochs", "model.lr_schedule_epochs"},
+    # Fair 1:1 encoder swap vs L6-global (same w_rsd=0.1, lr=1e-4, head_type=global, global_dim=256).
+    (ABL + "pct_mha_l6_global_head", ABL + "pointnext_b_global"): {
+        "model.encoder_type",
+        "model.encoder_kwargs.variant",
+        "model.encoder_kwargs.k_neighbors",
+        "model.encoder_kwargs.sampling_mode",
+        "model.encoder_kwargs.use_knn",
+        "model.encoder_kwargs.global_proj_dim",
+        "model.hidden_dim",
+        "model.num_oa_layers",
+        "model.num_heads",
+        "model.mha_attention_mode",
+        "model.mha_use_sdpa",
+    },
 }
 
 # More than one factor changes: the difference in mAP cannot be assigned to one of them.

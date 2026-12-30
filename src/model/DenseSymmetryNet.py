@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -36,6 +38,7 @@ class DenseSymmetryNet(nn.Module):
         mha_residual_scale: float = 1.0,
         mha_ffn_ratio: int = 4,
         mha_use_sdpa: bool = True,
+        mha_use_offset: bool = True,
         use_conf_logits: bool = False,
         head_type: str = "dense",
         pointnet_use_input_tnet: bool = False,
@@ -45,6 +48,7 @@ class DenseSymmetryNet(nn.Module):
         query_head_layers: int = 2,
         query_head_dropout: float = 0.0,
         encoder_pooling: str | None = None,
+        encoder_kwargs: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         if head_type not in VALID_HEAD_TYPES:
@@ -100,6 +104,7 @@ class DenseSymmetryNet(nn.Module):
                 residual_scale=mha_residual_scale,
                 ffn_ratio=mha_ffn_ratio,
                 use_sdpa=mha_use_sdpa,
+                use_offset=mha_use_offset,
                 **enc_kwargs,
             )
             self.encoder_output_dim = self.encoder.output_dim
@@ -115,6 +120,18 @@ class DenseSymmetryNet(nn.Module):
             )
             self.encoder_output_dim = self.encoder.output_dim
             self.encoder_returns_transform = True
+
+        elif encoder_type == "PointNeXt":
+            from src.model.encoders.PointNeXt import PointNeXtEncoder
+
+            kw = dict(encoder_kwargs or {})
+            kw.setdefault("use_fp", head_type == "dense")
+            self.encoder = PointNeXtEncoder(
+                input_channels=input_channels,
+                **kw,
+                **enc_kwargs,
+            )
+            self.encoder_output_dim = self.encoder.output_dim
 
         else:
             raise ValueError(f"Encoder '{encoder_type}' is not supported.")

@@ -30,6 +30,7 @@ class MHOA(nn.Module):
         residual_scale: float = 1.0,
         ffn_ratio: int = 4,
         use_sdpa: bool = True,
+        use_offset: bool = True,
     ) -> None:
         super().__init__()
         if channels % num_heads != 0:
@@ -54,6 +55,7 @@ class MHOA(nn.Module):
         self.residual_scale = residual_scale
         self.ffn_ratio = ffn_ratio
         self.use_sdpa = use_sdpa
+        self.use_offset = bool(use_offset)
 
         # 1. Pre-Norm
         self.pre_norm_attn = _make_norm(norm_type, channels, affine=norm_affine)
@@ -125,7 +127,8 @@ class MHOA(nn.Module):
 
             x_r = x_r.contiguous().reshape(B, C, N)
 
-        attn_out = self.attn_out_conv(x_norm - x_r)
+        attn_in = (x_norm - x_r) if self.use_offset else x_r
+        attn_out = self.attn_out_conv(attn_in)
         x = x + (self.residual_scale * attn_out)
 
         # ==========================================
@@ -156,6 +159,7 @@ class PCT_MHA(nn.Module):
         residual_scale: float = 1.0,
         ffn_ratio: int = 4,
         use_sdpa: bool = True,
+        use_offset: bool = True,
         pooling: str = "weighted",
     ) -> None:
         super().__init__()
@@ -184,6 +188,7 @@ class PCT_MHA(nn.Module):
                     residual_scale=residual_scale,
                     ffn_ratio=ffn_ratio,
                     use_sdpa=use_sdpa,
+                    use_offset=use_offset,
                 )
                 for _ in range(num_oa_layers)
             ]
