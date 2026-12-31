@@ -1,0 +1,79 @@
+{
+  "seed": 13,
+  "planned_seeds": [
+    13,
+    17,
+    29
+  ],
+  "source_checkpoint_sha256": "0a90956bcc20c95d8dadc944614b179b28b28ade2f263083c87ca727b486d43a",
+  "backup_drive_id": "1J9C9B69cHSb6CbGXo6ImSgXcGXJ_lmQS",
+  "source_artifacts_drive_id": "1kpINdvM0Y-gEbp6XsyjfGGFAAitqA-n1",
+  "postprocess_selection": {
+    "split": "valid",
+    "angle_threshold_deg": 1,
+    "objective": "filtered_mAP_standard",
+    "variant": "none"
+  },
+  "cpu_rescoring": {
+    "valid/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.262046,
+      "micro_f1": 0.180795,
+      "exact_match_rate": 0.0,
+      "fp_per_shape": 8.224425,
+      "count": 16041
+    },
+    "valid/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.254262,
+      "micro_f1": 0.239374,
+      "exact_match_rate": 0.134094,
+      "fp_per_shape": 1.962346,
+      "count": 16041
+    },
+    "valid/dbscan_max_conf/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.194938,
+      "micro_f1": 0.197626,
+      "exact_match_rate": 0.07219,
+      "fp_per_shape": 2.09962,
+      "count": 16041
+    },
+    "test/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.264645,
+      "micro_f1": 0.183874,
+      "exact_match_rate": 0.0,
+      "fp_per_shape": 8.246428,
+      "count": 7978
+    },
+    "test/none/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.537834,
+      "micro_f1": 0.280642,
+      "exact_match_rate": 0.0,
+      "fp_per_shape": 7.604914,
+      "count": 7978
+    },
+    "test/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.260428,
+      "micro_f1": 0.245218,
+      "exact_match_rate": 0.140386,
+      "fp_per_shape": 1.927425,
+      "count": 7978
+    },
+    "test/dbscan_mean/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.583403,
+      "micro_f1": 0.485553,
+      "exact_match_rate": 0.511782,
+      "fp_per_shape": 1.143896,
+      "count": 7978
+    }
+  },
+  "checkpoint_epoch": 197,
+  "status_reported_best_epoch": 197,
+  "checkpoint_global_step": 216612,
+  "checkpoint_val_loss": 0.009034253656864166
+}

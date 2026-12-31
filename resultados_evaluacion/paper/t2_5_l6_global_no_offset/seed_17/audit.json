@@ -1,0 +1,80 @@
+{
+  "seed": 17,
+  "planned_seeds": [
+    13,
+    17,
+    29
+  ],
+  "source_checkpoint_sha256": "d29db841dedd403c5500858c7e360fb2f372e2e337fa994eea72e171481be491",
+  "backup_drive_id": "1dDKa42sZscDvPNosUSS4ZnI1d6UQHHF9",
+  "source_artifacts_drive_id": "1n8_udjvXtNPV6qjgd__ApTMwOV3526pF",
+  "postprocess_selection": {
+    "split": "valid",
+    "angle_threshold_deg": 1,
+    "objective": "filtered_mAP_standard",
+    "variant": "dbscan_mean",
+    "min_samples": 1
+  },
+  "cpu_rescoring": {
+    "valid/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.463247,
+      "micro_f1": 0.270298,
+      "exact_match_rate": 6.2e-05,
+      "fp_per_shape": 6.628639,
+      "count": 16041
+    },
+    "valid/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.483449,
+      "micro_f1": 0.414817,
+      "exact_match_rate": 0.37161,
+      "fp_per_shape": 1.69659,
+      "count": 16041
+    },
+    "valid/dbscan_max_conf/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.441338,
+      "micro_f1": 0.382274,
+      "exact_match_rate": 0.312262,
+      "fp_per_shape": 1.809987,
+      "count": 16041
+    },
+    "test/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.469966,
+      "micro_f1": 0.271627,
+      "exact_match_rate": 0.0,
+      "fp_per_shape": 6.69466,
+      "count": 7978
+    },
+    "test/none/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.68022,
+      "micro_f1": 0.394303,
+      "exact_match_rate": 0.001379,
+      "fp_per_shape": 5.950238,
+      "count": 7978
+    },
+    "test/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.496015,
+      "micro_f1": 0.420711,
+      "exact_match_rate": 0.386312,
+      "fp_per_shape": 1.666082,
+      "count": 7978
+    },
+    "test/dbscan_mean/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.726876,
+      "micro_f1": 0.649867,
+      "exact_match_rate": 0.59263,
+      "fp_per_shape": 0.873903,
+      "count": 7978
+    }
+  },
+  "checkpoint_epoch": 198,
+  "status_reported_best_epoch": 197,
+  "checkpoint_global_step": 217706,
+  "checkpoint_val_loss": 0.007153261918574572
+}
