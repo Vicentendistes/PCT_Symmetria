@@ -9,6 +9,12 @@ Model & Seeds & mAP@1$^\circ$ & mAP@3$^\circ$ & F1@1$^\circ$ & Prec.@1$^\circ$ &
 6 blocks, global head, RSD 0.1, DBSCAN + mean, min\_samples 1 (chosen on validation) & 4/4 & 0.521 $\pm$ 0.053 & 0.805 $\pm$ 0.016 & 0.502 & 0.570 & 35.4 & 1.29 \\
 % seeds, mAP@1: s13 0.578, s17 0.527, s29 0.451, s42 0.529
 % seeds, mAP@3: s13 0.818, s17 0.793, s29 0.790, s42 0.820
+L6-global without offset, none (fixed) & 1/1 & 0.522 & 0.727 & 0.315 & 0.235 & 0.0 & 5.88 \\
+% seeds, mAP@1: s13 0.522
+% seeds, mAP@3: s13 0.727
+L6-global without offset, DBSCAN + mean, min_samples 1 (chosen on validation) & 1/1 & 0.524 & 0.758 & 0.467 & 0.526 & 39.6 & 1.43 \\
+% seeds, mAP@1: s13 0.524
+% seeds, mAP@3: s13 0.758
 14 blocks, global head, RSD 0.3, none (fixed) & 4/4 & 0.679 $\pm$ 0.054 & 0.772 $\pm$ 0.017 & 0.378 & 0.272 & 0.6 & 6.32 \\
 % seeds, mAP@1: s13 0.717, s17 0.727, s29 0.664, s42 0.609
 % seeds, mAP@3: s13 0.790, s17 0.778, s29 0.768, s42 0.750

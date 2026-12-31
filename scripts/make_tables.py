@@ -117,6 +117,10 @@ L6G = replace(
     alt_run="L6G_s{s}_hard100k__none",
 )
 L6_NOFFN = _pct("L6-noFFN", "6 blq sin FFN, RSD 0.1", "6 blocks, no FFN, RSD 0.1", "T2_pct_mha_l6_no_ffn_hard100k_seed_{s}", 6, 0.1, SEEDS4, "dense")
+L6_NOOFFSET = _pct(
+    "T2-5", "L6-global sin offset", "L6-global without offset",
+    "T25_L6G_noOffset_s{s}_hard100k__none", 6, 0.1, (13,), "global",
+)
 L14G = _pct("L14-global", "14 blq, cabeza global, RSD 0.3", "14 blocks, global head, RSD 0.3", "T2_pct_mha_l14_global_head_hard100k_seed_{s}", 14, 0.3, SEEDS4, "global")
 L14Q = _pct("L14-query", "14 blq, cabeza query, RSD 0.3", "14 blocks, query head, RSD 0.3", "T2_pct_mha_l14_query_head_hard100k_seed_{s}", 14, 0.3, (13,), "query_attn")
 WARM = _pct("E16 + warmup5", "14 blq, RSD 0.1, 5 ép de warmup", "14 blocks, RSD 0.1, warmup", "I10_e16_warmup5_200_seed_{s}", 14, 0.1, (13, 17))
@@ -260,8 +264,11 @@ TABLES = (
         "Ablaciones en Symmetria Hard-100k, test",
         "Ablations, Symmetria Hard-100k test",
         HARD,
-        (L6G, L6_NOFFN, L14G, L14Q, WARM, WARM_E20, E21_NOROT, PND10M, PNDW, PNGW),
-        note="Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos.",
+        (L6G, L6_NOFFN, L6_NOOFFSET, L14G, L14Q, WARM, WARM_E20, E21_NOROT, PND10M, PNDW, PNGW),
+        note=(
+            "Con 1 o 2 semillas no se puede afirmar una diferencia entre modelos. "
+            "`T2-5` muestra s13 de tres semillas planificadas."
+        ),
     ),
     Table(
         "hard_postproceso",
@@ -270,6 +277,14 @@ TABLES = (
         HARD,
         (
             *_both_modes(L6G, "_dbscan_ms1", DBSCAN_MS1, "DBSCAN + mean, min_samples 1", alt_suffix="__dbscan_mean"),
+            replace(L6_NOOFFSET, label=f"{L6_NOOFFSET.label}, none (fijo)", label_en=f"{L6_NOOFFSET.label_en}, none (fixed)"),
+            replace(
+                L6_NOOFFSET,
+                label=f"{L6_NOOFFSET.label}, DBSCAN + mean, min_samples 1 (valid)",
+                label_en=f"{L6_NOOFFSET.label_en}, DBSCAN + mean, min_samples 1 (chosen on validation)",
+                run="T25_L6G_noOffset_s{s}_hard100k__dbscan_mean",
+                post=DBSCAN_MS1,
+            ),
             replace(L14G, label=f"{L14G.label}, none (fijo)", label_en=f"{L14G.label_en}, none (fixed)"),
             replace(
                 L14G,
@@ -295,6 +310,7 @@ TABLES = (
         "En `L14-global` (4/4 semillas), valid elige `DBSCAN+mean` unánimemente "
         "(s13 `0.748` > `0.731` > `0.716`; s17 `0.778` > `0.761` > `0.725`; s29 `0.704` > `0.685` > `0.659`; s42 `0.650` > `0.629` > `0.608`). "
         "En `L14-query` s13, valid también elige `DBSCAN+mean` (`0.592` > `0.515` > `0.509`). "
+        "En `T2-5` s13 (1 de 3 semillas), valid elige `DBSCAN+mean` (`0.518` > `0.514` > `0.487`). "
         "`PNG` y su variante ponderada eligen `none`, el mismo de la tabla principal. "
         "`E14`, `E16`, `E19` y `E20` no tienen barrido en valid.",
     ),

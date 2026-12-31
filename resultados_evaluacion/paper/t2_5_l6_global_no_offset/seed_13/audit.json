@@ -1,0 +1,83 @@
+{
+  "seed": 13,
+  "planned_seeds": [
+    13,
+    17,
+    29
+  ],
+  "source_checkpoint_sha256": "b2c5d76c2b3b8c7edf5ef13a0ce139d1f18eccf9993ddc61e9d32e5fdce45cc8",
+  "backup_drive_id": "1XaNyLZZolWai9eXdWnUKZLuUJLXdaA9G",
+  "source_artifacts_drive_id": "1HGfV23ozAV-Ikovpz1oh0uK4tjnEv_VK",
+  "postprocess_selection": {
+    "split": "valid",
+    "angle_threshold_deg": 1,
+    "objective": "filtered_mAP_standard",
+    "variant": "dbscan_mean",
+    "min_samples": 1
+  },
+  "cpu_rescoring": {
+    "valid/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.514374,
+      "micro_f1": 0.312965,
+      "exact_match_rate": 0.000436,
+      "fp_per_shape": 5.803753,
+      "count": 16041
+    },
+    "valid/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.517542,
+      "micro_f1": 0.461054,
+      "exact_match_rate": 0.389502,
+      "fp_per_shape": 1.45446,
+      "count": 16041
+    },
+    "valid/dbscan_max_conf/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.487375,
+      "micro_f1": 0.438874,
+      "exact_match_rate": 0.34337,
+      "fp_per_shape": 1.530578,
+      "count": 16041
+    },
+    "test/none/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.522253,
+      "micro_f1": 0.314872,
+      "exact_match_rate": 0.000251,
+      "fp_per_shape": 5.883805,
+      "count": 7978
+    },
+    "test/none/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.72725,
+      "micro_f1": 0.430662,
+      "exact_match_rate": 0.003259,
+      "fp_per_shape": 5.218852,
+      "count": 7978
+    },
+    "test/dbscan_mean/1": {
+      "agg_diff": 0,
+      "mAP_standard": 0.524455,
+      "micro_f1": 0.466849,
+      "exact_match_rate": 0.396465,
+      "fp_per_shape": 1.433943,
+      "count": 7978
+    },
+    "test/dbscan_mean/3": {
+      "agg_diff": null,
+      "mAP_standard": 0.758437,
+      "micro_f1": 0.6868,
+      "exact_match_rate": 0.664828,
+      "fp_per_shape": 0.684006,
+      "count": 7978
+    }
+  },
+  "control": {
+    "seed": 13,
+    "run_name": "L6G_s13_hard100k_dbscan_ms1",
+    "mha_use_offset": true,
+    "resolved_config_diff": "model.mha_use_offset",
+    "same_hardware_and_revision": false
+  }
+}
